@@ -10,9 +10,22 @@ struct ContentView: View {
                     storiesView
                     postsView
                 }
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Image(systemName: "paperplane.fill")
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Image(systemName: "bell.fill")
+                    }
+                    ToolbarItem(placement: .principal) {
+                        Image(.appLogo)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 28)
+                    }
+                }
+                .navigationBarTitleDisplayMode(.inline)
             }
-            .navigationTitle(Text("App Logo"))
-            .navigationBarTitleDisplayMode(.inline)
         }
     }
     
