@@ -34,7 +34,11 @@ struct ContentView: View {
             LazyHStack(spacing: .twoXl) {
                 ForEach(0..<100) { _ in
                     ZStack {
-                        AvatarView()
+                        NavigationLink {
+                            StoryView()
+                        } label: {
+                            AvatarView()
+                        }
                     }
                 }
             }
