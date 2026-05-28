@@ -66,7 +66,11 @@ struct ContentView: View {
             LazyHStack(spacing: .twoXl) {
                 ForEach(storyItems) { item in
                     NavigationLink {
-                        StoryView(user: item.user)
+                        StoryView(
+                            users: users,
+                            initialUserIndex: item.id % users.count,
+                            viewedStoryIDs: viewedStoryIDs
+                        )
                     } label: {
                         AvatarView(
                             user: item.user,

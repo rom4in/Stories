@@ -5,22 +5,41 @@ import Kingfisher
 
 struct StoryView: View {
 
-    let user: User
+    let users: [User]
     
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @State private var message = ""
-    @State private var currentStoryIndex = 0
+    @State private var currentUserIndex: Int
+    @State private var currentStoryIndex: Int
     @State private var progress = 0.0
+    @State private var viewedStoryIDs: Set<String>
 
     private let storyDuration = 5.0
+    
+    init(users: [User], initialUserIndex: Int, viewedStoryIDs: Set<String>) {
+        self.users = users
+
+        let boundedUserIndex = users.indices.contains(initialUserIndex) ? initialUserIndex : 0
+        let initialStoryIndex = users.indices.contains(boundedUserIndex)
+            ? Self.firstUnviewedStoryIndex(in: users[boundedUserIndex], viewedStoryIDs: viewedStoryIDs)
+            : 0
+
+        _currentUserIndex = State(initialValue: boundedUserIndex)
+        _currentStoryIndex = State(initialValue: initialStoryIndex)
+        _viewedStoryIDs = State(initialValue: viewedStoryIDs)
+    }
+
+    private var currentUser: User {
+        users[currentUserIndex]
+    }
 
     private var currentStory: Story {
-        user.stories[currentStoryIndex]
+        currentUser.stories[currentStoryIndex]
     }
     
     var body: some View {
-        if user.stories.isEmpty {
+        if users.isEmpty || currentUser.stories.isEmpty {
             emptyStoryView
         } else {
             populatedStoryView
@@ -41,6 +60,7 @@ struct StoryView: View {
         .toolbar(.hidden, for: .navigationBar)
         .task(id: currentStory.id) {
             progress = 0
+            viewedStoryIDs.insert(currentStory.id)
             ViewedStoryStore.markViewed(currentStory, in: modelContext)
         }
         .onReceive(timer) { _ in
@@ -100,7 +120,7 @@ struct StoryView: View {
         VStack(spacing: .sm) {
             postsTimelineView
             HStack(spacing: .sm) {
-                KFImage.url(user.avatarImageURL)
+                KFImage.url(currentUser.avatarImageURL)
                     .placeholder {
                         Circle()
                             .foregroundStyle(.backgroundSecondary)
@@ -111,7 +131,7 @@ struct StoryView: View {
                     .clipShape(Circle())
                 VStack(spacing: .xs) {
                     HStack(spacing: .sm) {
-                        Text(user.username)
+                        Text(currentUser.username)
                         Image(systemName: "checkmark.seal.fill")
                         Text(currentStory.createdAt, style: .relative)
                         Spacer()
@@ -177,7 +197,7 @@ struct StoryView: View {
 
     private var postsTimelineView: some View {
         HStack(spacing: .sm) {
-            ForEach(user.stories.indices, id: \.self) { index in
+            ForEach(currentUser.stories.indices, id: \.self) { index in
                 imageProgressView(for: index)
             }
         }
@@ -196,7 +216,7 @@ struct StoryView: View {
     }
 
     private func advanceProgress() {
-        guard !user.stories.isEmpty else { return }
+        guard !users.isEmpty, !currentUser.stories.isEmpty else { return }
 
         let step = 0.05 / storyDuration
         let nextProgress = progress + step
@@ -217,35 +237,58 @@ struct StoryView: View {
     }
 
     private func showNextStory() {
-        if currentStoryIndex < user.stories.count - 1 {
+        if currentStoryIndex < currentUser.stories.count - 1 {
             currentStoryIndex += 1
+        } else if let nextUserIndex = nextUnviewedUserIndex() {
+            currentUserIndex = nextUserIndex
+            currentStoryIndex = Self.firstUnviewedStoryIndex(
+                in: users[nextUserIndex],
+                viewedStoryIDs: viewedStoryIDs
+            )
         } else {
             dismiss()
         }
+    }
+
+    private func nextUnviewedUserIndex() -> Int? {
+        users.indices.dropFirst(currentUserIndex + 1).first { index in
+            ViewedStoryStore.hasUnviewedStory(
+                for: users[index],
+                viewedStoryIDs: viewedStoryIDs
+            )
+        }
+    }
+
+    private static func firstUnviewedStoryIndex(in user: User, viewedStoryIDs: Set<String>) -> Int {
+        user.stories.firstIndex { !viewedStoryIDs.contains($0.id) } ?? 0
     }
 }
 
 
 #Preview {
     StoryView(
-        user: User(
-            id: "preview-user",
-            username: "username",
-            displayName: "Username",
-            avatarImageURL: URL(string: "https://picsum.photos/id/64/200/200")!,
-            stories: [
-                Story(
-                    id: "preview-story-1",
-                    imageURL: URL(string: "https://picsum.photos/id/102/900/1600")!,
-                    createdAt: .now.addingTimeInterval(-3600)
-                ),
-                Story(
-                    id: "preview-story-2",
-                    imageURL: URL(string: "https://picsum.photos/id/103/900/1600")!,
-                    createdAt: .now.addingTimeInterval(-1800)
-                )
-            ]
-        )
+        users: [
+            User(
+                id: "preview-user",
+                username: "username",
+                displayName: "Username",
+                avatarImageURL: URL(string: "https://picsum.photos/id/64/200/200")!,
+                stories: [
+                    Story(
+                        id: "preview-story-1",
+                        imageURL: URL(string: "https://picsum.photos/id/102/900/1600")!,
+                        createdAt: .now.addingTimeInterval(-3600)
+                    ),
+                    Story(
+                        id: "preview-story-2",
+                        imageURL: URL(string: "https://picsum.photos/id/103/900/1600")!,
+                        createdAt: .now.addingTimeInterval(-1800)
+                    )
+                ]
+            )
+        ],
+        initialUserIndex: 0,
+        viewedStoryIDs: []
     )
     .modelContainer(for: ViewedStoryRecord.self, inMemory: true)
 }
