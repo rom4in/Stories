@@ -11,21 +11,18 @@ struct ContentView: View {
     @State private var loadingError: String?
 
     private let initialPageCount = 3
-
-    private var viewedStoryIDs: Set<String> {
-        Set(viewedStories.map(\.storyID))
-    }
-
-    private var likedStoryIDs: Set<String> {
-        Set(likedStories.map(\.storyID))
-    }
     
     var body: some View {
+        let viewedStoryIDs = Set(viewedStories.map(\.storyID))
+        let likedStoryIDs = Set(likedStories.map(\.storyID))
         
         NavigationStack {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack {
-                    storyListContent
+                    storyListContent(
+                        viewedStoryIDs: viewedStoryIDs,
+                        likedStoryIDs: likedStoryIDs
+                    )
                     postsView
                 }
                 .toolbar {
@@ -51,7 +48,10 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private var storyListContent: some View {
+    private func storyListContent(
+        viewedStoryIDs: Set<String>,
+        likedStoryIDs: Set<String>
+    ) -> some View {
         if let loadingError {
             Text(loadingError)
                 .font(.footnote)
@@ -62,11 +62,17 @@ struct ContentView: View {
             ProgressView()
                 .frame(maxWidth: .infinity, minHeight: 120)
         } else {
-            storiesView
+            storiesView(
+                viewedStoryIDs: viewedStoryIDs,
+                likedStoryIDs: likedStoryIDs
+            )
         }
     }
     
-    private var storiesView: some View {
+    private func storiesView(
+        viewedStoryIDs: Set<String>,
+        likedStoryIDs: Set<String>
+    ) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: .twoXl) {
                 ForEach(items) { item in
