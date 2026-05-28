@@ -13,6 +13,8 @@ struct StoryView: View {
     @State private var heartPopID = 0
     @State private var heartPopLocation: CGPoint?
     @State private var likeButtonAnimationID = 0
+    @State private var holdToPauseTask: Task<Void, Never>?
+    @State private var holdStartLocation: CGPoint?
 
     init(
         users: [User],
@@ -58,6 +60,9 @@ struct StoryView: View {
                 dismiss()
             }
         }
+        .onDisappear {
+            cancelHoldToPause()
+        }
     }
 
     private var emptyStoryView: some View {
@@ -86,6 +91,7 @@ struct StoryView: View {
                         user: viewModel.users[index],
                         storyIndex: viewModel.displayStoryIndex(forUserAt: index),
                         progress: viewModel.displayProgress(forUserAt: index),
+                        chromeOpacity: viewModel.isPaused ? 0 : 1,
                         onTapBack: { viewModel.showPreviousStory() },
                         onTapForward: {
                             if viewModel.showNextStory() {
@@ -118,7 +124,46 @@ struct StoryView: View {
                         viewModel.dragEnded(predictedTranslation: value.predictedEndTranslation.width, width: width)
                     }
             )
+            .simultaneousGesture(holdToPauseGesture)
         }
+    }
+
+    private var holdToPauseGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                updateHoldToPause(with: value)
+            }
+            .onEnded { _ in
+                cancelHoldToPause()
+            }
+    }
+
+    private func updateHoldToPause(with value: DragGesture.Value) {
+        if holdStartLocation == nil {
+            holdStartLocation = value.startLocation
+            holdToPauseTask?.cancel()
+            holdToPauseTask = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(200))
+                guard !Task.isCancelled else { return }
+                viewModel.pause()
+            }
+        }
+
+        guard let holdStartLocation else { return }
+        let horizontalDistance = value.location.x - holdStartLocation.x
+        let verticalDistance = value.location.y - holdStartLocation.y
+        let travelDistance = sqrt(horizontalDistance * horizontalDistance + verticalDistance * verticalDistance)
+
+        if travelDistance > 12 {
+            cancelHoldToPause()
+        }
+    }
+
+    private func cancelHoldToPause() {
+        holdToPauseTask?.cancel()
+        holdToPauseTask = nil
+        holdStartLocation = nil
+        viewModel.resume()
     }
 
     /// Render the active user plus its immediate neighbours — the only faces a single cube turn
@@ -170,6 +215,8 @@ struct StoryView: View {
         .frame(height: 90)
         .foregroundStyle(.textPrimary)
         .padding(.horizontal, .lg)
+        .opacity(viewModel.isPaused ? 0 : 1)
+        .animation(.easeInOut(duration: 0.16), value: viewModel.isPaused)
     }
 
     private func likeWithHeartPop(at location: CGPoint) {
