@@ -2,7 +2,7 @@
 //  StoriesApp.swift
 //  Stories
 //
-//  Created by Ubicolor on 28/05/2026.
+//  Created by Romain Derrien on 28/05/2026.
 //
 
 import SwiftUI
