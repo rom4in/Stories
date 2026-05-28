@@ -6,11 +6,12 @@ struct InfiniteStoryItem: Identifiable {
 }
 
 enum InfiniteStoryItems {
-    static func makeItems(from users: [User], repeatCount: Int = 30) -> [InfiniteStoryItem] {
-        guard !users.isEmpty, repeatCount > 0 else { return [] }
+    static func makePage(startIndex: Int, count: Int, from users: [User]) -> [InfiniteStoryItem] {
+        guard !users.isEmpty, count > 0 else { return [] }
 
-        return (0..<(users.count * repeatCount)).map { index in
-            InfiniteStoryItem(id: index, user: users[index % users.count])
+        return (0..<count).map { offset in
+            let index = startIndex + offset
+            return InfiniteStoryItem(id: index, user: users[index % users.count])
         }
     }
 }
