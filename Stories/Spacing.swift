@@ -1,9 +1,6 @@
 import Foundation
 
 extension CGFloat {
-    ///0
-    static let zero: CGFloat = 0
-    
     ///2
     static let twoXs: CGFloat = 2
     
