@@ -14,6 +14,6 @@ struct StoriesApp: App {
         WindowGroup {
             ContentView()
         }
-        .modelContainer(for: ViewedStoryRecord.self)
+        .modelContainer(for: [ViewedStoryRecord.self, LikedStoryRecord.self])
     }
 }

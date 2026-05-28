@@ -2,19 +2,30 @@ import Combine
 import SwiftUI
 import SwiftData
 import Kingfisher
+import UIKit
 
 struct StoryView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @StateObject private var viewModel: StoryViewModel
+    @State private var isShowingHeartPop = false
+    @State private var heartPopID = 0
+    @State private var heartPopLocation: CGPoint?
+    @State private var likeButtonAnimationID = 0
 
-    init(users: [User], initialUserIndex: Int, viewedStoryIDs: Set<String>) {
+    init(
+        users: [User],
+        initialUserIndex: Int,
+        viewedStoryIDs: Set<String>,
+        likedStoryIDs: Set<String>
+    ) {
         _viewModel = StateObject(
             wrappedValue: StoryViewModel(
                 users: users,
                 initialUserIndex: initialUserIndex,
-                viewedStoryIDs: viewedStoryIDs
+                viewedStoryIDs: viewedStoryIDs,
+                likedStoryIDs: likedStoryIDs
             )
         )
     }
@@ -81,9 +92,19 @@ struct StoryView: View {
                                 dismiss()
                             }
                         },
+                        onDoubleTapLike: { location in likeWithHeartPop(at: location) },
                         onClose: { dismiss() }
                     )
                     .modifier(CubePage(offset: Double(index) - Double(viewModel.position), width: width))
+                }
+                if isShowingHeartPop {
+                    Image(systemName: "heart.fill")
+                        .font(.system(size: 112, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.35), radius: 18, y: 8)
+                        .transition(.scale(scale: 0.55).combined(with: .opacity))
+                        .position(heartPopLocation ?? CGPoint(x: width / 2, y: geo.size.height / 2))
+                        .allowsHitTesting(false)
                 }
             }
             .frame(width: width, height: geo.size.height)
@@ -131,9 +152,13 @@ struct StoryView: View {
                 .disabled(true)
 
             Button {
-                // Likes are intentionally out of scope for this iteration.
+                if viewModel.toggleLike(in: modelContext) {
+                    playLikeFeedback()
+                }
             } label: {
-                Image(systemName: "heart")
+                Image(systemName: viewModel.isCurrentStoryLiked ? "heart.fill" : "heart")
+                    .symbolEffect(.bounce, options: .speed(2.6), value: likeButtonAnimationID)
+                    .foregroundStyle(viewModel.isCurrentStoryLiked ? .red : .textPrimary)
             }
 
             Button {
@@ -145,6 +170,34 @@ struct StoryView: View {
         .frame(height: 90)
         .foregroundStyle(.textPrimary)
         .padding(.horizontal, .lg)
+    }
+
+    private func likeWithHeartPop(at location: CGPoint) {
+        if viewModel.like(in: modelContext) {
+            playLikeFeedback()
+        }
+
+        heartPopID += 1
+        let currentHeartPopID = heartPopID
+        heartPopLocation = location
+
+        withAnimation(.spring(response: 0.11, dampingFraction: 0.52)) {
+            isShowingHeartPop = true
+        }
+
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(430))
+            guard currentHeartPopID == heartPopID else { return }
+
+            withAnimation(.easeOut(duration: 0.16)) {
+                isShowingHeartPop = false
+            }
+        }
+    }
+
+    private func playLikeFeedback() {
+        likeButtonAnimationID += 1
+        UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.85)
     }
 }
 
@@ -172,7 +225,8 @@ struct StoryView: View {
             )
         ],
         initialUserIndex: 0,
-        viewedStoryIDs: []
+        viewedStoryIDs: [],
+        likedStoryIDs: []
     )
-    .modelContainer(for: ViewedStoryRecord.self, inMemory: true)
+    .modelContainer(for: [ViewedStoryRecord.self, LikedStoryRecord.self], inMemory: true)
 }

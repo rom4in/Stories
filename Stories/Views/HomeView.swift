@@ -4,11 +4,16 @@ import SwiftData
 struct ContentView: View {
 
     @Query private var viewedStories: [ViewedStoryRecord]
+    @Query private var likedStories: [LikedStoryRecord]
     @State private var users: [User] = []
     @State private var loadingError: String?
 
     private var viewedStoryIDs: Set<String> {
         Set(viewedStories.map(\.storyID))
+    }
+
+    private var likedStoryIDs: Set<String> {
+        Set(likedStories.map(\.storyID))
     }
 
     private var storyItems: [InfiniteStoryItem] {
@@ -69,7 +74,8 @@ struct ContentView: View {
                         StoryView(
                             users: users,
                             initialUserIndex: item.id % users.count,
-                            viewedStoryIDs: viewedStoryIDs
+                            viewedStoryIDs: viewedStoryIDs,
+                            likedStoryIDs: likedStoryIDs
                         )
                     } label: {
                         AvatarView(
@@ -110,5 +116,5 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
-        .modelContainer(for: ViewedStoryRecord.self, inMemory: true)
+        .modelContainer(for: [ViewedStoryRecord.self, LikedStoryRecord.self], inMemory: true)
 }

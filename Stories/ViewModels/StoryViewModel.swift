@@ -17,6 +17,7 @@ final class StoryViewModel: ObservableObject {
     @Published private(set) var currentStoryIndex: Int
     @Published private(set) var progress = 0.0
     @Published private(set) var viewedStoryIDs: Set<String>
+    @Published private(set) var likedStoryIDs: Set<String>
 
     /// Fractional page position the pager renders from. Equals `currentUserIndex` at rest and
     /// interpolates between users during a swipe or programmatic cube transition.
@@ -28,9 +29,15 @@ final class StoryViewModel: ObservableObject {
     /// The user is dragging the pager; pauses the progress timer until the gesture ends.
     @Published private(set) var isDragging = false
 
-    init(users: [User], initialUserIndex: Int, viewedStoryIDs: Set<String>) {
+    init(
+        users: [User],
+        initialUserIndex: Int,
+        viewedStoryIDs: Set<String>,
+        likedStoryIDs: Set<String>
+    ) {
         self.users = users
         self.viewedStoryIDs = viewedStoryIDs
+        self.likedStoryIDs = likedStoryIDs
 
         let boundedUserIndex = users.indices.contains(initialUserIndex) ? initialUserIndex : 0
         let initialStoryIndex = users.indices.contains(boundedUserIndex)
@@ -56,6 +63,10 @@ final class StoryViewModel: ObservableObject {
         currentUser.stories[currentStoryIndex]
     }
 
+    var isCurrentStoryLiked: Bool {
+        likedStoryIDs.contains(currentStory.id)
+    }
+
     /// Story to render for any page in the pager: the live story for the active user,
     /// otherwise that user's first unviewed story so neighbouring cube faces look correct.
     func displayStoryIndex(forUserAt index: Int) -> Int {
@@ -75,6 +86,23 @@ final class StoryViewModel: ObservableObject {
         progress = 0
         viewedStoryIDs.insert(currentStory.id)
         ViewedStoryStore.markViewed(currentStory, in: modelContext)
+    }
+
+    @discardableResult
+    func toggleLike(in modelContext: ModelContext) -> Bool {
+        guard hasStories else { return false }
+
+        let shouldLike = !isCurrentStoryLiked
+        setCurrentStoryLiked(shouldLike, in: modelContext)
+        return shouldLike
+    }
+
+    @discardableResult
+    func like(in modelContext: ModelContext) -> Bool {
+        guard hasStories, !isCurrentStoryLiked else { return false }
+
+        setCurrentStoryLiked(true, in: modelContext)
+        return true
     }
 
     /// Driven by the progress timer. Returns `true` when nothing is left to show and the
@@ -177,6 +205,16 @@ final class StoryViewModel: ObservableObject {
         let candidate = currentUserIndex + offset
         guard users.indices.contains(candidate), !users[candidate].stories.isEmpty else { return nil }
         return candidate
+    }
+
+    private func setCurrentStoryLiked(_ liked: Bool, in modelContext: ModelContext) {
+        if liked {
+            likedStoryIDs.insert(currentStory.id)
+        } else {
+            likedStoryIDs.remove(currentStory.id)
+        }
+
+        LikedStoryStore.setLiked(currentStory, liked: liked, in: modelContext)
     }
 
     private static func firstUnviewedStoryIndex(in user: User, viewedStoryIDs: Set<String>) -> Int {
