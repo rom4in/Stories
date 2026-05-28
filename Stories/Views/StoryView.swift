@@ -8,7 +8,7 @@ struct StoryView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @StateObject private var viewModel: StoryViewModel
-    
+
     init(users: [User], initialUserIndex: Int, viewedStoryIDs: Set<String>) {
         _viewModel = StateObject(
             wrappedValue: StoryViewModel(
@@ -18,7 +18,7 @@ struct StoryView: View {
             )
         )
     }
-    
+
     var body: some View {
         if viewModel.hasStories {
             populatedStoryView
@@ -32,7 +32,7 @@ struct StoryView: View {
             Color.backgroundPrimary
                 .ignoresSafeArea()
             VStack(spacing: .zero) {
-                storyCard
+                storyPager
                 messageUI
             }
         }
@@ -62,75 +62,61 @@ struct StoryView: View {
 
     private let timer = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
 
-    private var storyCard: some View {
-        ZStack(alignment: .top) {
-            imageView
-            contrastGradient
-            storyTapZones
-            storyContentView
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 8))
-    }
-    
-    private var imageView: some View {
-        KFImage.url(viewModel.currentStory.imageURL)
-            .placeholder {
-                ZStack {
-                    Color.backgroundSecondary
-                    ProgressView()
-                        .tint(.textPrimary)
+    /// One page per user, positioned from `viewModel.position`. Swiping pages between users —
+    /// and programmatic user changes from auto-advance or tapping past the last story — fold as
+    /// a 3D cube via `CubePage`. Advancing within a single user keeps `position` fixed on the
+    /// same page, so it stays instant.
+    private var storyPager: some View {
+        GeometryReader { geo in
+            let width = geo.size.width
+            ZStack {
+                ForEach(windowIndices, id: \.self) { index in
+                    UserStoryView(
+                        user: viewModel.users[index],
+                        storyIndex: viewModel.displayStoryIndex(forUserAt: index),
+                        progress: viewModel.displayProgress(forUserAt: index),
+                        onTapBack: { viewModel.showPreviousStory() },
+                        onTapForward: {
+                            if viewModel.showNextStory() {
+                                dismiss()
+                            }
+                        },
+                        onClose: { dismiss() }
+                    )
+                    .modifier(CubePage(offset: Double(index) - Double(viewModel.position), width: width))
                 }
             }
-            .resizable()
-            .scaledToFill()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
-    }
-    
-    private var contrastGradient: some View {
-        LinearGradient(gradient: Gradient(stops:
-                                            [.init(color: .black.opacity(0.2), location: 0),
-                                             .init(color: .clear, location: 0.2),
-                                             .init(color: .clear, location: 0.8),
-                                             .init(color: .black.opacity(0.2), location: 1)
-                                            ]), startPoint: .top, endPoint: .bottom)
-    }
-    
-    private var storyContentView: some View {
-        VStack(spacing: .sm) {
-            postsTimelineView
-            HStack(spacing: .sm) {
-                KFImage.url(viewModel.currentUser.avatarImageURL)
-                    .placeholder {
-                        Circle()
-                            .foregroundStyle(.backgroundSecondary)
+            .frame(width: width, height: geo.size.height)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 12)
+                    .onChanged { value in
+                        viewModel.dragChanged(translation: value.translation.width, width: width)
                     }
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 30, height: 30)
-                    .clipShape(Circle())
-                VStack(spacing: .xs) {
-                    HStack(spacing: .sm) {
-                        Text(viewModel.currentUser.username)
-                        Image(systemName: "checkmark.seal.fill")
-                        Text(viewModel.currentStory.createdAt, style: .relative)
-                        Spacer()
-                        Button {
-                            dismiss()
-                        } label: {
-                            Image(systemName: "xmark")
-                                .font(.headline)
-                        }
+                    .onEnded { value in
+                        viewModel.dragEnded(predictedTranslation: value.predictedEndTranslation.width, width: width)
                     }
-                    .font(.caption)
-                }
-            }
-            Spacer()
+            )
         }
-        .padding(.lg)
     }
-    
+
+    /// Render the active user plus its immediate neighbours — the only faces a single cube turn
+    /// can reveal. Crucially this is keyed on the committed `currentUserIndex`, NOT the animating
+    /// `position`: every transition targets a neighbour that is already in this set, so the
+    /// `ForEach` keeps a stable structure throughout the fold. Keying it on `position` instead
+    /// would insert a new page into the `ForEach` on the first frame of a programmatic
+    /// `withAnimation` (when `position` jumps to the integer target), and that mid-flight
+    /// structural change cancels the in-progress `CubePage` interpolation — the bug that made
+    /// auto-advance snap to tiny edge-on faces while a swipe (which starts mid-position, with the
+    /// neighbour already present) folded cleanly. The window only grows once the fold commits.
+    private var windowIndices: [Int] {
+        let current = viewModel.currentUserIndex
+        let lower = max(0, current - 1)
+        let upper = min(viewModel.lastUserIndex, current + 1)
+        guard lower <= upper else { return [] }
+        return Array(lower...upper)
+    }
+
     private var messageUI: some View {
         HStack(spacing: .xl) {
             TextField("Send message...", text: $viewModel.message)
@@ -159,37 +145,6 @@ struct StoryView: View {
         .frame(height: 90)
         .foregroundStyle(.textPrimary)
         .padding(.horizontal, .lg)
-    }
-
-    private var storyTapZones: some View {
-        HStack(spacing: .zero) {
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    viewModel.showPreviousStory()
-                }
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    if viewModel.showNextStory() {
-                        dismiss()
-                    }
-                }
-        }
-    }
-
-    private var postsTimelineView: some View {
-        HStack(spacing: .sm) {
-            ForEach(viewModel.currentUser.stories.indices, id: \.self) { index in
-                imageProgressView(for: index)
-            }
-        }
-        .frame(height: 3)
-    }
-    
-    private func imageProgressView(for index: Int) -> some View {
-        ProgressView(value: viewModel.progressValue(for: index), total: 1)
-            .progressViewStyle(StoryImageProgressStyle())
     }
 }
 
