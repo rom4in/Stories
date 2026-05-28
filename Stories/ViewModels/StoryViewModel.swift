@@ -1,6 +1,7 @@
 import Combine
 import Foundation
 import SwiftData
+import SwiftUI
 
 @MainActor
 final class StoryViewModel: ObservableObject {
@@ -8,11 +9,24 @@ final class StoryViewModel: ObservableObject {
     let users: [User]
     let storyDuration = 5.0
 
+    /// Animation used whenever the active user changes, driving the 3D cube transition.
+    static let cubeTransition: Animation = .easeInOut(duration: 0.4)
+
     @Published var message = ""
     @Published private(set) var currentUserIndex: Int
     @Published private(set) var currentStoryIndex: Int
     @Published private(set) var progress = 0.0
     @Published private(set) var viewedStoryIDs: Set<String>
+
+    /// Fractional page position the pager renders from. Equals `currentUserIndex` at rest and
+    /// interpolates between users during a swipe or programmatic cube transition.
+    @Published private(set) var position: CGFloat
+
+    /// A programmatic fold is in flight; pauses the progress timer so it cannot re-trigger.
+    @Published private(set) var isTransitioning = false
+
+    /// The user is dragging the pager; pauses the progress timer until the gesture ends.
+    @Published private(set) var isDragging = false
 
     init(users: [User], initialUserIndex: Int, viewedStoryIDs: Set<String>) {
         self.users = users
@@ -25,7 +39,10 @@ final class StoryViewModel: ObservableObject {
 
         currentUserIndex = boundedUserIndex
         currentStoryIndex = initialStoryIndex
+        position = CGFloat(boundedUserIndex)
     }
+
+    var lastUserIndex: Int { users.count - 1 }
 
     var hasStories: Bool {
         users.indices.contains(currentUserIndex) && !users[currentUserIndex].stories.isEmpty
@@ -39,6 +56,19 @@ final class StoryViewModel: ObservableObject {
         currentUser.stories[currentStoryIndex]
     }
 
+    /// Story to render for any page in the pager: the live story for the active user,
+    /// otherwise that user's first unviewed story so neighbouring cube faces look correct.
+    func displayStoryIndex(forUserAt index: Int) -> Int {
+        guard users.indices.contains(index) else { return 0 }
+        if index == currentUserIndex { return currentStoryIndex }
+        return Self.firstUnviewedStoryIndex(in: users[index], viewedStoryIDs: viewedStoryIDs)
+    }
+
+    /// Only the active user's story animates its progress; neighbouring faces stay idle.
+    func displayProgress(forUserAt index: Int) -> Double {
+        index == currentUserIndex ? progress : 0
+    }
+
     func markCurrentStoryViewed(in modelContext: ModelContext) {
         guard hasStories else { return }
 
@@ -47,14 +77,10 @@ final class StoryViewModel: ObservableObject {
         ViewedStoryStore.markViewed(currentStory, in: modelContext)
     }
 
-    func progressValue(for index: Int) -> Double {
-        if index < currentStoryIndex { return 1 }
-        if index > currentStoryIndex { return 0 }
-        return progress
-    }
-
+    /// Driven by the progress timer. Returns `true` when nothing is left to show and the
+    /// viewer should dismiss. No-ops while a transition or drag is in progress.
     func advanceProgress() -> Bool {
-        guard hasStories else { return false }
+        guard hasStories, !isTransitioning, !isDragging else { return false }
 
         let step = 0.05 / storyDuration
         let nextProgress = progress + step
@@ -70,43 +96,87 @@ final class StoryViewModel: ObservableObject {
     func showPreviousStory() {
         if currentStoryIndex > 0 {
             currentStoryIndex -= 1
-        } else if let previousUserIndex = previousUserIndex() {
-            currentUserIndex = previousUserIndex
-            currentStoryIndex = users[previousUserIndex].stories.count - 1
+            progress = 0
+        } else if let previousUserIndex = adjacentUserIndex(offset: -1) {
+            transition(to: previousUserIndex)
         } else {
             progress = 0
         }
     }
 
+    /// Returns `true` when there is nothing left to show and the viewer should dismiss.
     func showNextStory() -> Bool {
         if currentStoryIndex < currentUser.stories.count - 1 {
             currentStoryIndex += 1
+            progress = 0
             return false
-        } else if let nextUserIndex = nextUnviewedUserIndex() {
-            currentUserIndex = nextUserIndex
-            currentStoryIndex = Self.firstUnviewedStoryIndex(
-                in: users[nextUserIndex],
-                viewedStoryIDs: viewedStoryIDs
-            )
+        } else if let nextUserIndex = adjacentUserIndex(offset: 1) {
+            transition(to: nextUserIndex)
             return false
         } else {
             return true
         }
     }
 
-    private func nextUnviewedUserIndex() -> Int? {
-        users.indices.dropFirst(currentUserIndex + 1).first { index in
-            ViewedStoryStore.hasUnviewedStory(
-                for: users[index],
-                viewedStoryIDs: viewedStoryIDs
-            )
+    // MARK: - Interactive paging
+
+    /// Live finger tracking. Dragging left (negative translation) moves the position toward
+    /// the next user; dragging right moves toward the previous one.
+    func dragChanged(translation: CGFloat, width: CGFloat) {
+        guard !isTransitioning, width > 0 else { return }
+        isDragging = true
+        let raw = CGFloat(currentUserIndex) - translation / width
+        position = min(max(raw, 0), CGFloat(lastUserIndex))
+    }
+
+    /// End of a drag. Uses the projected (velocity-aware) end position so a flick or a drag
+    /// past the halfway point commits to the neighbour; otherwise it settles back.
+    func dragEnded(predictedTranslation: CGFloat, width: CGFloat) {
+        isDragging = false
+        guard !isTransitioning, width > 0 else { return }
+
+        let predicted = CGFloat(currentUserIndex) - predictedTranslation / width
+        let stepped = min(max(Int(predicted.rounded()), currentUserIndex - 1), currentUserIndex + 1)
+        let target = min(max(stepped, 0), lastUserIndex)
+
+        if target == currentUserIndex {
+            withAnimation(Self.cubeTransition) { position = CGFloat(currentUserIndex) }
+        } else {
+            animateUserChange(to: target)
         }
     }
 
-    private func previousUserIndex() -> Int? {
-        users.indices.prefix(currentUserIndex).reversed().first { index in
-            !users[index].stories.isEmpty
+    // MARK: - Private
+
+    /// Programmatic cube transition (auto-advance or tapping past the last story).
+    private func transition(to index: Int) {
+        animateUserChange(to: index)
+    }
+
+    private func animateUserChange(to index: Int) {
+        guard !isTransitioning else { return }
+        isTransitioning = true
+        withAnimation(Self.cubeTransition) {
+            position = CGFloat(index)
+        } completion: { [weak self] in
+            self?.commitUser(index)
+            self?.isTransitioning = false
         }
+    }
+
+    /// Becomes the active user once the fold settles, so the outgoing face keeps showing its
+    /// own last story throughout the animation and the progress timer resumes cleanly.
+    private func commitUser(_ index: Int) {
+        currentStoryIndex = Self.firstUnviewedStoryIndex(in: users[index], viewedStoryIDs: viewedStoryIDs)
+        progress = 0
+        currentUserIndex = index
+        position = CGFloat(index)
+    }
+
+    private func adjacentUserIndex(offset: Int) -> Int? {
+        let candidate = currentUserIndex + offset
+        guard users.indices.contains(candidate), !users[candidate].stories.isEmpty else { return nil }
+        return candidate
     }
 
     private static func firstUnviewedStoryIndex(in user: User, viewedStoryIDs: Set<String>) -> Int {

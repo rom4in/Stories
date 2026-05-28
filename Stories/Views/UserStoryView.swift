@@ -1,0 +1,143 @@
+import SwiftUI
+import Kingfisher
+
+/// A single user's story as one self-contained screen: image, progress segments,
+/// header and tap zones. Rendered as one face of the cube inside `StoryView`'s pager.
+struct UserStoryView: View {
+
+    let user: User
+    let storyIndex: Int
+    let progress: Double
+    let onTapBack: () -> Void
+    let onTapForward: () -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            imageView
+            contrastGradient
+            tapZones
+            content
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var story: Story? {
+        user.stories.indices.contains(storyIndex) ? user.stories[storyIndex] : user.stories.first
+    }
+
+    private var imageView: some View {
+        KFImage.url(story?.imageURL)
+            .placeholder {
+                ZStack {
+                    Color.backgroundSecondary
+                    ProgressView()
+                        .tint(.textPrimary)
+                }
+            }
+            .resizable()
+            .scaledToFill()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .clipped()
+    }
+
+    private var contrastGradient: some View {
+        LinearGradient(gradient: Gradient(stops:
+                                            [.init(color: .black.opacity(0.2), location: 0),
+                                             .init(color: .clear, location: 0.2),
+                                             .init(color: .clear, location: 0.8),
+                                             .init(color: .black.opacity(0.2), location: 1)
+                                            ]), startPoint: .top, endPoint: .bottom)
+    }
+
+    private var content: some View {
+        VStack(spacing: .sm) {
+            postsTimelineView
+            HStack(spacing: .sm) {
+                KFImage.url(user.avatarImageURL)
+                    .placeholder {
+                        Circle()
+                            .foregroundStyle(.backgroundSecondary)
+                    }
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 30, height: 30)
+                    .clipShape(Circle())
+                VStack(spacing: .xs) {
+                    HStack(spacing: .sm) {
+                        Text(user.username)
+                        Image(systemName: "checkmark.seal.fill")
+                        if let story {
+                            Text(story.createdAt, style: .relative)
+                        }
+                        Spacer()
+                        Button(action: onClose) {
+                            Image(systemName: "xmark")
+                                .font(.headline)
+                        }
+                    }
+                    .font(.caption)
+                }
+            }
+            Spacer()
+        }
+        .padding(.lg)
+    }
+
+    private var tapZones: some View {
+        HStack(spacing: .zero) {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onTapBack)
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture(perform: onTapForward)
+        }
+    }
+
+    private var postsTimelineView: some View {
+        HStack(spacing: .sm) {
+            ForEach(user.stories.indices, id: \.self) { index in
+                ProgressView(value: progressValue(for: index), total: 1)
+                    .progressViewStyle(StoryImageProgressStyle())
+            }
+        }
+        .frame(height: 3)
+    }
+
+    private func progressValue(for index: Int) -> Double {
+        if index < storyIndex { return 1 }
+        if index > storyIndex { return 0 }
+        return progress
+    }
+}
+
+#Preview {
+    UserStoryView(
+        user: User(
+            id: "preview-user",
+            username: "username",
+            displayName: "Username",
+            avatarImageURL: URL(string: "https://picsum.photos/id/64/200/200")!,
+            stories: [
+                Story(
+                    id: "preview-story-1",
+                    imageURL: URL(string: "https://picsum.photos/id/102/900/1600")!,
+                    createdAt: .now.addingTimeInterval(-3600)
+                ),
+                Story(
+                    id: "preview-story-2",
+                    imageURL: URL(string: "https://picsum.photos/id/103/900/1600")!,
+                    createdAt: .now.addingTimeInterval(-1800)
+                )
+            ]
+        ),
+        storyIndex: 0,
+        progress: 0.4,
+        onTapBack: {},
+        onTapForward: {},
+        onClose: {}
+    )
+    .colorScheme(.dark)
+}
