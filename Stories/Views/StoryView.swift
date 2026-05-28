@@ -5,44 +5,25 @@ import Kingfisher
 
 struct StoryView: View {
 
-    let users: [User]
-    
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
-    @State private var message = ""
-    @State private var currentUserIndex: Int
-    @State private var currentStoryIndex: Int
-    @State private var progress = 0.0
-    @State private var viewedStoryIDs: Set<String>
-
-    private let storyDuration = 5.0
+    @StateObject private var viewModel: StoryViewModel
     
     init(users: [User], initialUserIndex: Int, viewedStoryIDs: Set<String>) {
-        self.users = users
-
-        let boundedUserIndex = users.indices.contains(initialUserIndex) ? initialUserIndex : 0
-        let initialStoryIndex = users.indices.contains(boundedUserIndex)
-            ? Self.firstUnviewedStoryIndex(in: users[boundedUserIndex], viewedStoryIDs: viewedStoryIDs)
-            : 0
-
-        _currentUserIndex = State(initialValue: boundedUserIndex)
-        _currentStoryIndex = State(initialValue: initialStoryIndex)
-        _viewedStoryIDs = State(initialValue: viewedStoryIDs)
-    }
-
-    private var currentUser: User {
-        users[currentUserIndex]
-    }
-
-    private var currentStory: Story {
-        currentUser.stories[currentStoryIndex]
+        _viewModel = StateObject(
+            wrappedValue: StoryViewModel(
+                users: users,
+                initialUserIndex: initialUserIndex,
+                viewedStoryIDs: viewedStoryIDs
+            )
+        )
     }
     
     var body: some View {
-        if users.isEmpty || currentUser.stories.isEmpty {
-            emptyStoryView
-        } else {
+        if viewModel.hasStories {
             populatedStoryView
+        } else {
+            emptyStoryView
         }
     }
 
@@ -58,13 +39,13 @@ struct StoryView: View {
         .colorScheme(.dark)
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar)
-        .task(id: currentStory.id) {
-            progress = 0
-            viewedStoryIDs.insert(currentStory.id)
-            ViewedStoryStore.markViewed(currentStory, in: modelContext)
+        .task(id: viewModel.currentStory.id) {
+            viewModel.markCurrentStoryViewed(in: modelContext)
         }
         .onReceive(timer) { _ in
-            advanceProgress()
+            if viewModel.advanceProgress() {
+                dismiss()
+            }
         }
     }
 
@@ -93,7 +74,7 @@ struct StoryView: View {
     }
     
     private var imageView: some View {
-        KFImage.url(currentStory.imageURL)
+        KFImage.url(viewModel.currentStory.imageURL)
             .placeholder {
                 ZStack {
                     Color.backgroundSecondary
@@ -120,7 +101,7 @@ struct StoryView: View {
         VStack(spacing: .sm) {
             postsTimelineView
             HStack(spacing: .sm) {
-                KFImage.url(currentUser.avatarImageURL)
+                KFImage.url(viewModel.currentUser.avatarImageURL)
                     .placeholder {
                         Circle()
                             .foregroundStyle(.backgroundSecondary)
@@ -131,9 +112,9 @@ struct StoryView: View {
                     .clipShape(Circle())
                 VStack(spacing: .xs) {
                     HStack(spacing: .sm) {
-                        Text(currentUser.username)
+                        Text(viewModel.currentUser.username)
                         Image(systemName: "checkmark.seal.fill")
-                        Text(currentStory.createdAt, style: .relative)
+                        Text(viewModel.currentStory.createdAt, style: .relative)
                         Spacer()
                         Button {
                             dismiss()
@@ -152,7 +133,7 @@ struct StoryView: View {
     
     private var messageUI: some View {
         HStack(spacing: .xl) {
-            TextField("Send message...", text: $message)
+            TextField("Send message...", text: $viewModel.message)
                 .textFieldStyle(.plain)
                 .padding(.horizontal, .xl)
                 .frame(height: 54)
@@ -185,19 +166,21 @@ struct StoryView: View {
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture {
-                    showPreviousStory()
+                    viewModel.showPreviousStory()
                 }
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture {
-                    showNextStory()
+                    if viewModel.showNextStory() {
+                        dismiss()
+                    }
                 }
         }
     }
 
     private var postsTimelineView: some View {
         HStack(spacing: .sm) {
-            ForEach(currentUser.stories.indices, id: \.self) { index in
+            ForEach(viewModel.currentUser.stories.indices, id: \.self) { index in
                 imageProgressView(for: index)
             }
         }
@@ -205,62 +188,8 @@ struct StoryView: View {
     }
     
     private func imageProgressView(for index: Int) -> some View {
-        ProgressView(value: progressValue(for: index), total: 1)
+        ProgressView(value: viewModel.progressValue(for: index), total: 1)
             .progressViewStyle(StoryImageProgressStyle())
-    }
-
-    private func progressValue(for index: Int) -> Double {
-        if index < currentStoryIndex { return 1 }
-        if index > currentStoryIndex { return 0 }
-        return progress
-    }
-
-    private func advanceProgress() {
-        guard !users.isEmpty, !currentUser.stories.isEmpty else { return }
-
-        let step = 0.05 / storyDuration
-        let nextProgress = progress + step
-
-        if nextProgress >= 1 {
-            showNextStory()
-        } else {
-            progress = nextProgress
-        }
-    }
-
-    private func showPreviousStory() {
-        if currentStoryIndex > 0 {
-            currentStoryIndex -= 1
-        } else {
-            progress = 0
-        }
-    }
-
-    private func showNextStory() {
-        if currentStoryIndex < currentUser.stories.count - 1 {
-            currentStoryIndex += 1
-        } else if let nextUserIndex = nextUnviewedUserIndex() {
-            currentUserIndex = nextUserIndex
-            currentStoryIndex = Self.firstUnviewedStoryIndex(
-                in: users[nextUserIndex],
-                viewedStoryIDs: viewedStoryIDs
-            )
-        } else {
-            dismiss()
-        }
-    }
-
-    private func nextUnviewedUserIndex() -> Int? {
-        users.indices.dropFirst(currentUserIndex + 1).first { index in
-            ViewedStoryStore.hasUnviewedStory(
-                for: users[index],
-                viewedStoryIDs: viewedStoryIDs
-            )
-        }
-    }
-
-    private static func firstUnviewedStoryIndex(in user: User, viewedStoryIDs: Set<String>) -> Int {
-        user.stories.firstIndex { !viewedStoryIDs.contains($0.id) } ?? 0
     }
 }
 
