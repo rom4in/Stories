@@ -1,13 +1,26 @@
 import SwiftUI
+import SwiftData
 
 struct ContentView: View {
+
+    @Query private var viewedStories: [ViewedStoryRecord]
+    @State private var users: [User] = []
+    @State private var loadingError: String?
+
+    private var viewedStoryIDs: Set<String> {
+        Set(viewedStories.map(\.storyID))
+    }
+
+    private var storyItems: [InfiniteStoryItem] {
+        InfiniteStoryItems.makeItems(from: users)
+    }
     
     var body: some View {
         
         NavigationStack {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack {
-                    storiesView
+                    storyListContent
                     postsView
                 }
                 .toolbar {
@@ -27,25 +40,50 @@ struct ContentView: View {
                 .navigationBarTitleDisplayMode(.inline)
             }
         }
+        .task {
+            loadUsers()
+        }
+    }
+
+    @ViewBuilder
+    private var storyListContent: some View {
+        if let loadingError {
+            Text(loadingError)
+                .font(.footnote)
+                .foregroundStyle(.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: 120)
+                .padding(.horizontal, .lg)
+        } else if users.isEmpty {
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: 120)
+        } else {
+            storiesView
+        }
     }
     
     private var storiesView: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: .twoXl) {
-                ForEach(0..<100) { _ in
-                    ZStack {
-                        NavigationLink {
-                            StoryView()
-                        } label: {
-                            AvatarView()
-                        }
+                ForEach(storyItems) { item in
+                    NavigationLink {
+                        StoryView(user: item.user)
+                    } label: {
+                        AvatarView(
+                            user: item.user,
+                            isUnseen: ViewedStoryStore.hasUnviewedStory(
+                                for: item.user,
+                                viewedStoryIDs: viewedStoryIDs
+                            )
+                        )
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }
         .contentMargins(.lg)
         .frame(height: 120)
     }
+
     private var postsView: some View {
         LazyVStack(spacing: .xl) {
             ForEach(0..<20) { _ in
@@ -53,8 +91,20 @@ struct ContentView: View {
             }
         }
     }
+
+    private func loadUsers() {
+        guard users.isEmpty else { return }
+
+        do {
+            users = try StoryDataSource.loadUsers()
+            loadingError = nil
+        } catch {
+            loadingError = error.localizedDescription
+        }
+    }
 }
 
 #Preview {
     ContentView()
+        .modelContainer(for: ViewedStoryRecord.self, inMemory: true)
 }

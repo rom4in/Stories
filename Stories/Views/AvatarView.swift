@@ -1,8 +1,10 @@
 import SwiftUI
+import Kingfisher
 
 struct AvatarView: View {
-    
-    var unseen = Bool.random()
+
+    let user: User
+    let isUnseen: Bool
     
     var body: some View {
         VStack(spacing: .md) {
@@ -10,16 +12,24 @@ struct AvatarView: View {
                 avatarImage
                 ringView
             }
-            Text("username")
+            Text(user.username)
                 .font(.caption2)
                 .foregroundStyle(.textPrimary)
+                .lineLimit(1)
+                .frame(width: 90)
         }
     }
     
     private var avatarImage: some View {
-        Circle()
+        KFImage.url(user.avatarImageURL)
+            .placeholder {
+                Circle()
+                    .foregroundStyle(.backgroundSecondary)
+            }
+            .resizable()
+            .scaledToFill()
             .frame(width: 80, height: 80)
-            .foregroundStyle(.backgroundSecondary)
+            .clipShape(Circle())
             .overlay(
                 Circle()
                     .stroke(.borderSecondary,
@@ -37,7 +47,7 @@ struct AvatarView: View {
     
     
     private var strokeColor: AnyShapeStyle {
-        unseen ? AnyShapeStyle(gradient) : AnyShapeStyle(Color.borderSecondary)
+        isUnseen ? AnyShapeStyle(gradient) : AnyShapeStyle(Color.borderSecondary)
     }
     
     // colours are doubled up so we can start and end with
@@ -56,4 +66,17 @@ struct AvatarView: View {
                         center: .center,
                         angle: .degrees(360))
     }
+}
+
+#Preview {
+    AvatarView(
+        user: User(
+            id: "preview-user",
+            username: "username",
+            displayName: "Username",
+            avatarImageURL: URL(string: "https://picsum.photos/id/64/200/200")!,
+            stories: []
+        ),
+        isUnseen: true
+    )
 }
