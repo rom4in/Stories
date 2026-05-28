@@ -231,6 +231,9 @@ struct StoryView: View {
     private func showPreviousStory() {
         if currentStoryIndex > 0 {
             currentStoryIndex -= 1
+        } else if let previousUserIndex = previousUserIndex() {
+            currentUserIndex = previousUserIndex
+            currentStoryIndex = users[previousUserIndex].stories.count - 1
         } else {
             progress = 0
         }
@@ -256,6 +259,12 @@ struct StoryView: View {
                 for: users[index],
                 viewedStoryIDs: viewedStoryIDs
             )
+        }
+    }
+
+    private func previousUserIndex() -> Int? {
+        users.indices.prefix(currentUserIndex).reversed().first { index in
+            !users[index].stories.isEmpty
         }
     }
 
