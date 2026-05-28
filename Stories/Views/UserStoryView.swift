@@ -10,6 +10,7 @@ struct UserStoryView: View {
     let progress: Double
     let onTapBack: () -> Void
     let onTapForward: () -> Void
+    let onDoubleTapLike: (CGPoint) -> Void
     let onClose: () -> Void
 
     var body: some View {
@@ -74,8 +75,12 @@ struct UserStoryView: View {
                         Spacer()
                         Button(action: onClose) {
                             Image(systemName: "xmark")
-                                .font(.headline)
+                                .font(.title3.weight(.semibold))
+                                .foregroundStyle(.textPrimary)
+                                .frame(width: 44, height: 44)
+                                .contentShape(.rect)
                         }
+                        .buttonStyle(.plain)
                     }
                     .font(.caption)
                 }
@@ -86,14 +91,28 @@ struct UserStoryView: View {
     }
 
     private var tapZones: some View {
-        HStack(spacing: .zero) {
+        GeometryReader { geo in
             Color.clear
                 .contentShape(Rectangle())
-                .onTapGesture(perform: onTapBack)
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture(perform: onTapForward)
+                .gesture(storyTapGesture(width: geo.size.width))
         }
+    }
+
+    private func storyTapGesture(width: CGFloat) -> some Gesture {
+        ExclusiveGesture(
+            SpatialTapGesture(count: 2)
+                .onEnded { value in
+                    onDoubleTapLike(value.location)
+                },
+            SpatialTapGesture(count: 1)
+                .onEnded { value in
+                    if value.location.x < width / 2 {
+                        onTapBack()
+                    } else {
+                        onTapForward()
+                    }
+                }
+        )
     }
 
     private var postsTimelineView: some View {
@@ -137,6 +156,7 @@ struct UserStoryView: View {
         progress: 0.4,
         onTapBack: {},
         onTapForward: {},
+        onDoubleTapLike: { _ in },
         onClose: {}
     )
     .colorScheme(.dark)
