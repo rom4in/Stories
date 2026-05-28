@@ -8,6 +8,7 @@ struct UserStoryView: View {
     let user: User
     let storyIndex: Int
     let progress: Double
+    let chromeOpacity: Double
     let onTapBack: () -> Void
     let onTapForward: () -> Void
     let onDoubleTapLike: (CGPoint) -> Void
@@ -88,6 +89,8 @@ struct UserStoryView: View {
             Spacer()
         }
         .padding(.lg)
+        .opacity(chromeOpacity)
+        .animation(.easeInOut(duration: 0.16), value: chromeOpacity)
     }
 
     private var tapZones: some View {
@@ -154,6 +157,7 @@ struct UserStoryView: View {
         ),
         storyIndex: 0,
         progress: 0.4,
+        chromeOpacity: 1,
         onTapBack: {},
         onTapForward: {},
         onDoubleTapLike: { _ in },

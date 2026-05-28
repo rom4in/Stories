@@ -29,6 +29,9 @@ final class StoryViewModel: ObservableObject {
     /// The user is dragging the pager; pauses the progress timer until the gesture ends.
     @Published private(set) var isDragging = false
 
+    /// The user is holding the story; pauses the progress timer until touch release.
+    @Published private(set) var isPaused = false
+
     init(
         users: [User],
         initialUserIndex: Int,
@@ -106,9 +109,9 @@ final class StoryViewModel: ObservableObject {
     }
 
     /// Driven by the progress timer. Returns `true` when nothing is left to show and the
-    /// viewer should dismiss. No-ops while a transition or drag is in progress.
+    /// viewer should dismiss. No-ops while a transition, drag, or hold is in progress.
     func advanceProgress() -> Bool {
-        guard hasStories, !isTransitioning, !isDragging else { return false }
+        guard hasStories, !isTransitioning, !isDragging, !isPaused else { return false }
 
         let step = 0.05 / storyDuration
         let nextProgress = progress + step
@@ -147,6 +150,14 @@ final class StoryViewModel: ObservableObject {
     }
 
     // MARK: - Interactive paging
+
+    func pause() {
+        isPaused = true
+    }
+
+    func resume() {
+        isPaused = false
+    }
 
     /// Live finger tracking. Dragging left (negative translation) moves the position toward
     /// the next user; dragging right moves toward the previous one.
