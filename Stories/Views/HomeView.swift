@@ -6,7 +6,11 @@ struct ContentView: View {
     @Query private var viewedStories: [ViewedStoryRecord]
     @Query private var likedStories: [LikedStoryRecord]
     @State private var users: [User] = []
+    @State private var items: [InfiniteStoryItem] = []
+    @State private var isLoadingPage = false
     @State private var loadingError: String?
+
+    private let initialPageCount = 3
 
     private var viewedStoryIDs: Set<String> {
         Set(viewedStories.map(\.storyID))
@@ -14,10 +18,6 @@ struct ContentView: View {
 
     private var likedStoryIDs: Set<String> {
         Set(likedStories.map(\.storyID))
-    }
-
-    private var storyItems: [InfiniteStoryItem] {
-        InfiniteStoryItems.makeItems(from: users)
     }
     
     var body: some View {
@@ -69,7 +69,7 @@ struct ContentView: View {
     private var storiesView: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: .twoXl) {
-                ForEach(storyItems) { item in
+                ForEach(items) { item in
                     NavigationLink {
                         StoryView(
                             users: users,
@@ -87,6 +87,9 @@ struct ContentView: View {
                         )
                     }
                     .buttonStyle(.plain)
+                    .onAppear {
+                        appendPageIfNeeded(after: item)
+                    }
                 }
             }
         }
@@ -106,11 +109,37 @@ struct ContentView: View {
         guard users.isEmpty else { return }
 
         do {
-            users = try StoryDataSource.loadUsers()
+            let loadedUsers = try StoryDataSource.loadUsers()
+            users = loadedUsers
+            seedInitialItems(from: loadedUsers)
             loadingError = nil
         } catch {
             loadingError = error.localizedDescription
         }
+    }
+
+    private func seedInitialItems(from users: [User]) {
+        items = InfiniteStoryItems.makePage(
+            startIndex: 0,
+            count: users.count * initialPageCount,
+            from: users
+        )
+    }
+
+    private func appendPageIfNeeded(after item: InfiniteStoryItem) {
+        guard !users.isEmpty, !isLoadingPage else { return }
+        guard item.id >= items.count - users.count else { return }
+
+        isLoadingPage = true
+        defer { isLoadingPage = false }
+
+        items.append(
+            contentsOf: InfiniteStoryItems.makePage(
+                startIndex: items.count,
+                count: users.count,
+                from: users
+            )
+        )
     }
 }
 
