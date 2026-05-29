@@ -4,7 +4,7 @@ import Kingfisher
 /// A single user's story as one self-contained screen: image, progress segments,
 /// header and tap zones. Rendered as one face of the cube inside `StoryView`'s pager.
 struct UserStoryView: View {
-
+    
     let user: User
     let storyIndex: Int
     let progress: Double
@@ -13,37 +13,47 @@ struct UserStoryView: View {
     let onTapForward: () -> Void
     let onDoubleTapLike: (CGPoint) -> Void
     let onClose: () -> Void
-
+    let onImageLoaded: (String) -> Void
+    let onImageFailed: (String) -> Void
+    
     var body: some View {
         ZStack(alignment: .top) {
             imageView
             contrastGradient
             tapZones
-            content
+            storyDetailsView
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
-
+    
     private var story: Story? {
         user.stories.indices.contains(storyIndex) ? user.stories[storyIndex] : user.stories.first
     }
-
+    
     private var imageView: some View {
-        KFImage.url(story?.imageURL)
-            .placeholder {
-                ZStack {
-                    Color.backgroundSecondary
-                    ProgressView()
-                        .tint(.textPrimary)
-                }
-            }
-            .resizable()
-            .scaledToFill()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipped()
+        ZStack {
+            Color.backgroundSecondary
+            imagePlaceholder
+            KFImage.url(story?.imageURL)
+                .onSuccess { _ in if let id = story?.id { onImageLoaded(id) } }
+                .onFailure { _ in if let id = story?.id { onImageFailed(id) } }
+                .resizable()
+                .clipped()
+        }
     }
-
+    
+    private var imagePlaceholder: some View {
+        ZStack {
+            Image(systemName: "photo")
+                .font(.system(size: 48, weight: .light))
+                .foregroundStyle(.backgroundPrimary)
+                .shimmer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        
+    }
+    
     private var contrastGradient: some View {
         LinearGradient(gradient: Gradient(stops:
                                             [.init(color: .black.opacity(0.2), location: 0),
@@ -52,39 +62,13 @@ struct UserStoryView: View {
                                              .init(color: .black.opacity(0.2), location: 1)
                                             ]), startPoint: .top, endPoint: .bottom)
     }
-
-    private var content: some View {
+    
+    private var storyDetailsView: some View {
         VStack(spacing: .sm) {
             postsTimelineView
             HStack(spacing: .sm) {
-                KFImage.url(user.avatarImageURL)
-                    .placeholder {
-                        Circle()
-                            .foregroundStyle(.backgroundSecondary)
-                    }
-                    .resizable()
-                    .scaledToFill()
-                    .frame(width: 30, height: 30)
-                    .clipShape(Circle())
-                VStack(spacing: .xs) {
-                    HStack(spacing: .sm) {
-                        Text(user.username)
-                        Image(systemName: "checkmark.seal.fill")
-                        if let story {
-                            Text(story.createdAt, style: .relative)
-                        }
-                        Spacer()
-                        Button(action: onClose) {
-                            Image(systemName: "xmark")
-                                .font(.title3.weight(.semibold))
-                                .foregroundStyle(.textPrimary)
-                                .frame(width: 44, height: 44)
-                                .contentShape(.rect)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .font(.caption)
-                }
+                userAvatar
+                userDetails
             }
             Spacer()
         }
@@ -92,7 +76,39 @@ struct UserStoryView: View {
         .opacity(chromeOpacity)
         .animation(.easeInOut(duration: 0.16), value: chromeOpacity)
     }
-
+    
+    private var userAvatar: some View {
+        KFImage.url(user.avatarImageURL)
+            .placeholder {
+                Circle()
+                    .foregroundStyle(.backgroundSecondary)
+            }
+            .resizable()
+            .scaledToFill()
+            .frame(width: 30, height: 30)
+            .clipShape(Circle())
+    }
+    
+    private var userDetails: some View {
+        HStack(spacing: .sm) {
+            Text(user.username)
+            Image(systemName: "checkmark.seal.fill")
+            if let story {
+                Text(story.createdAt, style: .relative)
+            }
+            Spacer()
+            Button(action: onClose) {
+                Image(systemName: "xmark")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.textPrimary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+        }
+        .font(.caption)
+    }
+    
     private var tapZones: some View {
         GeometryReader { geo in
             Color.clear
@@ -100,7 +116,7 @@ struct UserStoryView: View {
                 .gesture(storyTapGesture(width: geo.size.width))
         }
     }
-
+    
     private func storyTapGesture(width: CGFloat) -> some Gesture {
         ExclusiveGesture(
             SpatialTapGesture(count: 2)
@@ -117,7 +133,7 @@ struct UserStoryView: View {
                 }
         )
     }
-
+    
     private var postsTimelineView: some View {
         HStack(spacing: .sm) {
             ForEach(user.stories.indices, id: \.self) { index in
@@ -127,7 +143,7 @@ struct UserStoryView: View {
         }
         .frame(height: 3)
     }
-
+    
     private func progressValue(for index: Int) -> Double {
         if index < storyIndex { return 1 }
         if index > storyIndex { return 0 }
@@ -145,12 +161,12 @@ struct UserStoryView: View {
             stories: [
                 Story(
                     id: "preview-story-1",
-                    imageURL: URL(string: "https://picsum.photos/id/102/900/1600")!,
+                    imageURL: URL(string: "https://picsum.photos/id/102/1080/1920")!,
                     createdAt: .now.addingTimeInterval(-3600)
                 ),
                 Story(
                     id: "preview-story-2",
-                    imageURL: URL(string: "https://picsum.photos/id/103/900/1600")!,
+                    imageURL: URL(string: "https://picsum.photos/id/103/1080/1920")!,
                     createdAt: .now.addingTimeInterval(-1800)
                 )
             ]
@@ -161,7 +177,9 @@ struct UserStoryView: View {
         onTapBack: {},
         onTapForward: {},
         onDoubleTapLike: { _ in },
-        onClose: {}
+        onClose: {},
+        onImageLoaded: { _ in },
+        onImageFailed: { _ in }
     )
     .colorScheme(.dark)
 }

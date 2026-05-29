@@ -23,8 +23,7 @@ struct AvatarView: View {
     private var avatarImage: some View {
         KFImage.url(user.avatarImageURL)
             .placeholder {
-                Circle()
-                    .foregroundStyle(.backgroundSecondary)
+                avatarPlaceHolder
             }
             .resizable()
             .scaledToFill()
@@ -35,6 +34,17 @@ struct AvatarView: View {
                     .stroke(.borderSecondary,
                             lineWidth: 0.5)
             )
+    }
+    
+    private var avatarPlaceHolder: some View {
+        ZStack {
+            Circle()
+                .foregroundStyle(.backgroundSecondary)
+            Image(systemName: "photo")
+                .font(.largeTitle)
+                .foregroundStyle(.backgroundPrimary)
+                .shimmer()
+        }
     }
     
     private var ringView: some View {

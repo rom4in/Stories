@@ -19,6 +19,14 @@ final class StoryViewModel: ObservableObject {
     @Published private(set) var viewedStoryIDs: Set<String>
     @Published private(set) var likedStoryIDs: Set<String>
 
+    /// Stories whose image has loaded this session (from cache or network); together with
+    /// `failedStoryIDs` this gates the progress timer so a story can't tick by while still loading.
+    private var loadedStoryIDs: Set<String> = []
+
+    /// Stories whose image failed to load; releases the progress-timer gate so the viewer isn't
+    /// stuck on an image that will never arrive.
+    private var failedStoryIDs: Set<String> = []
+
     /// Fractional page position the pager renders from. Equals `currentUserIndex` at rest and
     /// interpolates between users during a swipe or programmatic cube transition.
     @Published private(set) var position: CGFloat
@@ -66,6 +74,15 @@ final class StoryViewModel: ObservableObject {
         currentUser.stories[currentStoryIndex]
     }
 
+    /// Whether the current story's image has resolved—loaded (from cache or network) or failed.
+    /// The progress timer holds at 0 until this is true, so a slow-loading image can't tick past
+    /// and be marked viewed before the user has actually seen it.
+    var isCurrentStoryReady: Bool {
+        guard hasStories else { return false }
+        let id = currentStory.id
+        return loadedStoryIDs.contains(id) || failedStoryIDs.contains(id)
+    }
+
     var isCurrentStoryLiked: Bool {
         likedStoryIDs.contains(currentStory.id)
     }
@@ -83,12 +100,50 @@ final class StoryViewModel: ObservableObject {
         index == currentUserIndex ? progress : 0
     }
 
+    /// Forward-looking image URLs to warm before the viewer reaches them:
+    /// the next two stories of the current user, then the next user's first
+    /// unviewed story (the face the cube reveals).
+    func upcomingImageURLs() -> [URL] {
+        guard hasStories else { return [] }
+        var urls: [URL] = []
+
+        let stories = currentUser.stories
+        for offset in 1...2 {
+            let index = currentStoryIndex + offset
+            guard stories.indices.contains(index) else { break }
+            urls.append(stories[index].imageURL)
+        }
+
+        if let nextUserIndex = adjacentUserIndex(offset: 1) {
+            let nextUser = users[nextUserIndex]
+            let firstIndex = Self.firstUnviewedStoryIndex(in: nextUser, viewedStoryIDs: viewedStoryIDs)
+            if nextUser.stories.indices.contains(firstIndex) {
+                urls.append(nextUser.stories[firstIndex].imageURL)
+            }
+        }
+        return urls
+    }
+
     func markCurrentStoryViewed(in modelContext: ModelContext) {
         guard hasStories else { return }
 
-        progress = 0
         viewedStoryIDs.insert(currentStory.id)
         ViewedStoryStore.markViewed(currentStory, in: modelContext)
+    }
+
+    /// A story's image finished loading (from cache or network). Warms the loading-placeholder
+    /// and progress-timer gates, and—when it's the story on screen—marks it viewed now that the
+    /// user is actually seeing it rather than a spinner.
+    func markStoryImageLoaded(_ storyID: String, in modelContext: ModelContext) {
+        loadedStoryIDs.insert(storyID)
+        guard hasStories, storyID == currentStory.id else { return }
+        markCurrentStoryViewed(in: modelContext)
+    }
+
+    /// A story's image failed to load. Releases the progress-timer gate so the viewer doesn't
+    /// hang forever on an image that never arrives; the placeholder stays in place.
+    func markStoryImageFailed(_ storyID: String) {
+        failedStoryIDs.insert(storyID)
     }
 
     @discardableResult
@@ -111,7 +166,7 @@ final class StoryViewModel: ObservableObject {
     /// Driven by the progress timer. Returns `true` when nothing is left to show and the
     /// viewer should dismiss. No-ops while a transition, drag, or hold is in progress.
     func advanceProgress() -> Bool {
-        guard hasStories, !isTransitioning, !isDragging, !isPaused else { return false }
+        guard hasStories, isCurrentStoryReady, !isTransitioning, !isDragging, !isPaused else { return false }
 
         let step = 0.05 / storyDuration
         let nextProgress = progress + step

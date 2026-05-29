@@ -15,6 +15,7 @@ struct StoryView: View {
     @State private var likeButtonAnimationID = 0
     @State private var holdToPauseTask: Task<Void, Never>?
     @State private var holdStartLocation: CGPoint?
+    @State private var prefetcher: ImagePrefetcher?
 
     init(
         users: [User],
@@ -53,7 +54,7 @@ struct StoryView: View {
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar)
         .task(id: viewModel.currentStory.id) {
-            viewModel.markCurrentStoryViewed(in: modelContext)
+            prefetchUpcoming()
         }
         .onReceive(timer) { _ in
             if viewModel.advanceProgress() {
@@ -62,6 +63,7 @@ struct StoryView: View {
         }
         .onDisappear {
             cancelHoldToPause()
+            prefetcher?.stop()
         }
     }
 
@@ -99,7 +101,9 @@ struct StoryView: View {
                             }
                         },
                         onDoubleTapLike: { location in likeWithHeartPop(at: location) },
-                        onClose: { dismiss() }
+                        onClose: { dismiss() },
+                        onImageLoaded: { id in viewModel.markStoryImageLoaded(id, in: modelContext) },
+                        onImageFailed: { id in viewModel.markStoryImageFailed(id) }
                     )
                     .modifier(CubePage(offset: Double(index) - Double(viewModel.position), width: width))
                 }
@@ -164,6 +168,18 @@ struct StoryView: View {
         holdToPauseTask = nil
         holdStartLocation = nil
         viewModel.resume()
+    }
+
+    /// Warm the next images Kingfisher will be asked for, so each advance shows an already-cached
+    /// image instead of a placeholder. Cancels any in-flight prefetch first so a jump or
+    /// fast-forward doesn't keep fetching an abandoned path. The ViewModel decides *which* URLs.
+    private func prefetchUpcoming() {
+        prefetcher?.stop()
+        let urls = viewModel.upcomingImageURLs()
+        guard !urls.isEmpty else { return }
+        let prefetcher = ImagePrefetcher(urls: urls)
+        prefetcher.start()
+        self.prefetcher = prefetcher
     }
 
     /// Render the active user plus its immediate neighbours — the only faces a single cube turn
@@ -260,12 +276,12 @@ struct StoryView: View {
                 stories: [
                     Story(
                         id: "preview-story-1",
-                        imageURL: URL(string: "https://picsum.photos/id/102/900/1600")!,
+                        imageURL: URL(string: "https://picsum.photos/id/102/1080/1920")!,
                         createdAt: .now.addingTimeInterval(-3600)
                     ),
                     Story(
                         id: "preview-story-2",
-                        imageURL: URL(string: "https://picsum.photos/id/103/900/1600")!,
+                        imageURL: URL(string: "https://picsum.photos/id/103/1080/1920")!,
                         createdAt: .now.addingTimeInterval(-1800)
                     )
                 ]
