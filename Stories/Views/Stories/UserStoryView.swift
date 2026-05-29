@@ -39,6 +39,8 @@ struct UserStoryView: View {
                 .onSuccess { _ in if let id = story?.id { onImageLoaded(id) } }
                 .onFailure { _ in if let id = story?.id { onImageFailed(id) } }
                 .resizable()
+                .scaledToFill()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipped()
         }
     }

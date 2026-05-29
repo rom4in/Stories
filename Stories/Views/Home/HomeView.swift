@@ -16,6 +16,7 @@ struct ContentView: View {
     @State private var avatarFrames: [Int: CGRect] = [:]
     @State private var sourceFrame: CGRect = .zero
     @State private var heroContent: StoryHeroContent?
+    @State private var storyCardFrame: CGRect = .zero  // measured story-image frame (global)
     @State private var heroProgress: CGFloat = 0      // 0 = collapsed on avatar, 1 = full story
     @State private var dismissDrag: CGFloat = 0       // live downward dismiss-drag (points)
     @State private var isFullyOpen = false            // open animation finished, StoryView interactive
@@ -38,6 +39,10 @@ struct ContentView: View {
         }
         .onPreferenceChange(AvatarFrameKey.self) { frames in
             avatarFrames = frames
+        }
+        .onPreferenceChange(StoryCardFrameKey.self) { frame in
+            // Keep the last real frame so a close (StoryView leaving → .zero) doesn't blip.
+            if frame != .zero { storyCardFrame = frame }
         }
         .task {
             await loadUsers()
@@ -139,23 +144,46 @@ struct ContentView: View {
         likedStoryIDs: Set<String>
     ) -> some View {
         GeometryReader { proxy in
+            // No `.ignoresSafeArea()` on the reader: it respects the safe area, so `StoryView`
+            // lays out below the status bar / above the home indicator natively. The dim is a
+            // full-screen `.background` (below) instead of a sibling that forced full-bleed.
             let originGlobal = proxy.frame(in: .global).origin
-            let fullRect = CGRect(origin: .zero, size: proxy.size)
-            let source = localSource(globalOrigin: originGlobal, fullRect: fullRect)
+            // Target the *measured* story-image frame (reported up from `StoryView`), converted
+            // from global into this reader's local space, so the hero lands exactly on the image.
+            // Until the first layout reports it, fall back to the reader minus the message bar.
+            let cardRect: CGRect = storyCardFrame == .zero
+                ? CGRect(x: 0, y: 0, width: proxy.size.width, height: proxy.size.height - StoryView.messageBarHeight)
+                : CGRect(
+                    x: storyCardFrame.minX - originGlobal.x,
+                    y: storyCardFrame.minY - originGlobal.y,
+                    width: storyCardFrame.width,
+                    height: storyCardFrame.height
+                )
+            // Reshape the avatar source to the card's aspect ratio (kept centered on the avatar),
+            // so the frame holds a constant aspect through the whole morph. Otherwise the frame
+            // stretches from square → tall and `scaledToFill` re-crops the image every frame —
+            // which reads as the picture "zooming" during the open, then snapping at hand-off.
+            let avatarRect = localSource(globalOrigin: originGlobal, fullRect: cardRect)
+            let source: CGRect = {
+                guard cardRect.width > 0, cardRect.height > 0 else { return avatarRect }
+                let h = avatarRect.width * (cardRect.height / cardRect.width)
+                return CGRect(
+                    x: avatarRect.minX,
+                    y: avatarRect.midY - h / 2,
+                    width: avatarRect.width,
+                    height: h
+                )
+            }()
             let p = effectiveProgress
-            let w = lerp(source.width, fullRect.width, p)
-            let h = lerp(source.height, fullRect.height, p)
-            let cx = lerp(source.midX, fullRect.midX, p)
-            let cy = lerp(source.midY, fullRect.midY, p) + dismissDrag
-            let corner = lerp(min(source.width, source.height) / 2, 0, p)
+            let w = lerp(source.width, cardRect.width, p)
+            let h = lerp(source.height, cardRect.height, p)
+            let cx = lerp(source.midX, cardRect.midX, p)
+            let cy = lerp(source.midY, cardRect.midY, p) + dismissDrag
+            let corner = lerp(min(source.width, source.height) / 2, 8, p)
             let avatarOpacity = max(0, 1 - p * 1.6)
             let interactive = isFullyOpen && !isDismissing
 
             ZStack {
-                Color.black
-                    .opacity(Double(overlayBackgroundOpacity))
-                    .ignoresSafeArea()
-
                 StoryView(
                     users: users,
                     initialUserIndex: storyInitialIndex,
@@ -167,7 +195,6 @@ struct ContentView: View {
                     onHeroContentChange: { heroContent = $0 },
                     onClose: closeStory
                 )
-                .ignoresSafeArea()
                 .opacity(interactive ? 1 : 0)
                 .allowsHitTesting(isFullyOpen || isDismissing)
 
@@ -179,16 +206,30 @@ struct ContentView: View {
                     .allowsHitTesting(false)
             }
         }
-        .ignoresSafeArea()
+        // Scrim lives on the reader, not the inner ZStack: as a `.background` it can't resize its
+        // primary, so the story content stays at the safe-area size (and the reader's
+        // `proxy.size`) instead of being inflated to full-screen — which is what made the card
+        // taller than the hero target and pushed the image up under the Dynamic Island.
+        .background(
+            Color.black
+                .opacity(Double(overlayBackgroundOpacity))
+                .ignoresSafeArea()
+        )
     }
 
     @ViewBuilder
     private func heroCard(avatarOpacity: CGFloat) -> some View {
         ZStack {
             if let url = heroContent?.storyImageURL {
+                // Identical chain to `UserStoryView.imageView` (resizable → scaledToFill → fill
+                // frame → clipped). Without the explicit frame+clip, `scaledToFill` resolves
+                // against a different proposed size and crops tighter, so the picture changed
+                // scale at the hero hand-off.
                 KFImage.url(url)
                     .resizable()
                     .scaledToFill()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .clipped()
             }
             if let url = heroContent?.avatarImageURL {
                 KFImage.url(url)

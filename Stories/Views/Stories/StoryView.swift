@@ -6,6 +6,11 @@ import UIKit
 
 struct StoryView: View {
 
+    /// Height of the bottom message bar. The hero overlay subtracts this from the reader to size
+    /// the card it expands into, so the open animation lands on the story image rather than the
+    /// whole screen.
+    static let messageBarHeight: CGFloat = 90
+
     @Environment(\.modelContext) private var modelContext
     @StateObject private var viewModel: StoryViewModel
     @State private var isShowingHeartPop = false
@@ -76,9 +81,17 @@ struct StoryView: View {
     private var populatedStoryView: some View {
         ZStack(alignment: .top) {
             Color.backgroundPrimary
-                .ignoresSafeArea()
             VStack(spacing: .zero) {
                 storyPager
+                    .background(
+                        GeometryReader { geo in
+                            Color.clear.preference(
+                                key: StoryCardFrameKey.self,
+                                value: geo.frame(in: .global)
+                            )
+                        }
+                    )
+                    .padding(.top, .sm)
                 messageUI
             }
         }
@@ -158,7 +171,7 @@ struct StoryView: View {
                 }
             }
             .frame(width: width, height: geo.size.height)
-            .contentShape(Rectangle())
+            .contentShape(.rect)
             .simultaneousGesture(unifiedDragGesture(width: width))
         }
     }
@@ -307,7 +320,7 @@ struct StoryView: View {
                 Image(systemName: "paperplane")
             }
         }
-        .frame(height: 90)
+        .frame(height: Self.messageBarHeight)
         .foregroundStyle(.textPrimary)
         .padding(.horizontal, .lg)
         .opacity(viewModel.isPaused ? 0 : 1)
