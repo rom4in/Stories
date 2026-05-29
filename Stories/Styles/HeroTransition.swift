@@ -17,17 +17,6 @@ struct AvatarFrameKey: PreferenceKey {
     }
 }
 
-/// The on-screen frame (global coordinates) of the story image area, reported up from
-/// `StoryView`. The hero overlay expands into this measured rect instead of a computed one, so
-/// the open/close animation lands exactly on the image — no size/scale jump at hand-off.
-struct StoryCardFrameKey: PreferenceKey {
-    static let defaultValue: CGRect = .zero
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
-        let next = nextValue()
-        if next != .zero { value = next }
-    }
-}
-
 extension View {
     /// Publishes this view's frame (keyed by `id`) into `AvatarFrameKey`, in global
     /// (window) coordinates so it lines up with the full-screen hero overlay.

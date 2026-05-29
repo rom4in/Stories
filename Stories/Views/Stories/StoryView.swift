@@ -83,14 +83,6 @@ struct StoryView: View {
             Color.backgroundPrimary
             VStack(spacing: .zero) {
                 storyPager
-                    .background(
-                        GeometryReader { geo in
-                            Color.clear.preference(
-                                key: StoryCardFrameKey.self,
-                                value: geo.frame(in: .global)
-                            )
-                        }
-                    )
                     .padding(.top, .sm)
                 messageUI
             }
