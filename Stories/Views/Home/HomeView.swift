@@ -166,6 +166,7 @@ struct HomeView: View {
                 onDismissDragChanged: handleDismissDrag,
                 onDismissDragEnded: handleDismissEnded,
                 onHeroContentChange: { viewModel.heroContent = $0 },
+                storySize: targetRect.size,
                 onClose: closeStory
             )
             .opacity(interactive ? 1 : 0)

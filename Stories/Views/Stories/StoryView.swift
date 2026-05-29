@@ -30,6 +30,8 @@ struct StoryView: View {
     let onDismissDragEnded: (Bool) -> Void
     /// The on-screen avatar + story image, reported whenever the active story changes.
     let onHeroContentChange: (StoryHeroContent) -> Void
+    /// Exact rendered size of the story image/card area, supplied by the presentation overlay.
+    let storySize: CGSize?
     /// Tear-down request: the close button, or the story run being exhausted.
     let onClose: () -> Void
 
@@ -61,12 +63,14 @@ struct StoryView: View {
         onDismissDragChanged: @escaping (CGFloat) -> Void = { _ in },
         onDismissDragEnded: @escaping (Bool) -> Void = { _ in },
         onHeroContentChange: @escaping (StoryHeroContent) -> Void = { _ in },
+        storySize: CGSize? = nil,
         onClose: @escaping () -> Void = {}
     ) {
         self.isActive = isActive
         self.onDismissDragChanged = onDismissDragChanged
         self.onDismissDragEnded = onDismissDragEnded
         self.onHeroContentChange = onHeroContentChange
+        self.storySize = storySize
         self.onClose = onClose
         _viewModel = StateObject(
             wrappedValue: StoryViewModel(
@@ -91,6 +95,7 @@ struct StoryView: View {
             Color.backgroundPrimary
             VStack(spacing: .zero) {
                 storyPager
+                    .storyFrame(storySize)
                     .padding(.top, .sm)
                 messageUI
             }
@@ -158,6 +163,7 @@ struct StoryView: View {
                         onImageLoaded: { id in viewModel.markStoryImageLoaded(id, using: viewingStateManager) },
                         onImageFailed: { id in viewModel.markStoryImageFailed(id) }
                     )
+                    .frame(width: width, height: geo.size.height)
                     .modifier(CubePage(offset: Double(index) - Double(viewModel.position), width: width))
                 }
                 if isShowingHeartPop {
