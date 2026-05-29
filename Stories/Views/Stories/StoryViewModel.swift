@@ -1,6 +1,5 @@
 import Combine
 import Foundation
-import SwiftData
 import SwiftUI
 
 @MainActor
@@ -124,20 +123,20 @@ final class StoryViewModel: ObservableObject {
         return urls
     }
 
-    func markCurrentStoryViewed(in modelContext: ModelContext) {
+    func markCurrentStoryViewed(using viewingStateManager: any StoryViewingStateManaging) {
         guard hasStories else { return }
 
         viewedStoryIDs.insert(currentStory.id)
-        ViewedStoryStore.markViewed(currentStory, in: modelContext)
+        viewingStateManager.markViewed(currentStory)
     }
 
     /// A story's image finished loading (from cache or network). Warms the loading-placeholder
     /// and progress-timer gates, and—when it's the story on screen—marks it viewed now that the
     /// user is actually seeing it rather than a spinner.
-    func markStoryImageLoaded(_ storyID: String, in modelContext: ModelContext) {
+    func markStoryImageLoaded(_ storyID: String, using viewingStateManager: any StoryViewingStateManaging) {
         loadedStoryIDs.insert(storyID)
         guard hasStories, storyID == currentStory.id else { return }
-        markCurrentStoryViewed(in: modelContext)
+        markCurrentStoryViewed(using: viewingStateManager)
     }
 
     /// A story's image failed to load. Releases the progress-timer gate so the viewer doesn't
@@ -147,19 +146,19 @@ final class StoryViewModel: ObservableObject {
     }
 
     @discardableResult
-    func toggleLike(in modelContext: ModelContext) -> Bool {
+    func toggleLike(using likeStateManager: any StoryLikeStateManaging) -> Bool {
         guard hasStories else { return false }
 
         let shouldLike = !isCurrentStoryLiked
-        setCurrentStoryLiked(shouldLike, in: modelContext)
+        setCurrentStoryLiked(shouldLike, using: likeStateManager)
         return shouldLike
     }
 
     @discardableResult
-    func like(in modelContext: ModelContext) -> Bool {
+    func like(using likeStateManager: any StoryLikeStateManaging) -> Bool {
         guard hasStories, !isCurrentStoryLiked else { return false }
 
-        setCurrentStoryLiked(true, in: modelContext)
+        setCurrentStoryLiked(true, using: likeStateManager)
         return true
     }
 
@@ -273,14 +272,14 @@ final class StoryViewModel: ObservableObject {
         return candidate
     }
 
-    private func setCurrentStoryLiked(_ liked: Bool, in modelContext: ModelContext) {
+    private func setCurrentStoryLiked(_ liked: Bool, using likeStateManager: any StoryLikeStateManaging) {
         if liked {
             likedStoryIDs.insert(currentStory.id)
         } else {
             likedStoryIDs.remove(currentStory.id)
         }
 
-        LikedStoryStore.setLiked(currentStory, liked: liked, in: modelContext)
+        likeStateManager.setLiked(currentStory, liked: liked)
     }
 
     private static func firstUnviewedStoryIndex(in user: User, viewedStoryIDs: Set<String>) -> Int {
