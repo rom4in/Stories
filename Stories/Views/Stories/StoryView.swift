@@ -30,6 +30,8 @@ struct StoryView: View {
     let onDismissDragEnded: (Bool) -> Void
     /// The on-screen avatar + story image, reported whenever the active story changes.
     let onHeroContentChange: (StoryHeroContent) -> Void
+    /// The active user in the full-screen viewer, used to keep the home rail's hero target aligned.
+    let onCurrentUserIndexChange: (Int) -> Void
     /// Exact rendered size of the story image/card area, supplied by the presentation overlay.
     let storySize: CGSize?
     /// Tear-down request: the close button, or the story run being exhausted.
@@ -63,6 +65,7 @@ struct StoryView: View {
         onDismissDragChanged: @escaping (CGFloat) -> Void = { _ in },
         onDismissDragEnded: @escaping (Bool) -> Void = { _ in },
         onHeroContentChange: @escaping (StoryHeroContent) -> Void = { _ in },
+        onCurrentUserIndexChange: @escaping (Int) -> Void = { _ in },
         storySize: CGSize? = nil,
         onClose: @escaping () -> Void = {}
     ) {
@@ -70,6 +73,7 @@ struct StoryView: View {
         self.onDismissDragChanged = onDismissDragChanged
         self.onDismissDragEnded = onDismissDragEnded
         self.onHeroContentChange = onHeroContentChange
+        self.onCurrentUserIndexChange = onCurrentUserIndexChange
         self.storySize = storySize
         self.onClose = onClose
         _viewModel = StateObject(
@@ -111,6 +115,7 @@ struct StoryView: View {
                     storyImageURL: viewModel.currentStory.imageURL
                 )
             )
+            onCurrentUserIndexChange(viewModel.currentUserIndex)
             prefetchUpcoming()
         }
         .onReceive(timer) { _ in
