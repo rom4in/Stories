@@ -37,6 +37,8 @@ struct StoryView: View {
         case dismiss
     }
 
+    @State private var prefetcher: ImagePrefetcher?
+
     init(
         users: [User],
         initialUserIndex: Int,
@@ -91,6 +93,7 @@ struct StoryView: View {
                     storyImageURL: viewModel.currentStory.imageURL
                 )
             )
+            prefetchUpcoming()
         }
         .onReceive(timer) { _ in
             guard isActive else { return }
@@ -100,6 +103,7 @@ struct StoryView: View {
         }
         .onDisappear {
             cancelHold()
+            prefetcher?.stop()
         }
     }
 
@@ -138,6 +142,8 @@ struct StoryView: View {
                         },
                         onDoubleTapLike: { location in likeWithHeartPop(at: location) },
                         onClose: { onClose() }
+                        onImageLoaded: { id in viewModel.markStoryImageLoaded(id, in: modelContext) },
+                        onImageFailed: { id in viewModel.markStoryImageFailed(id) }
                     )
                     .modifier(CubePage(offset: Double(index) - Double(viewModel.position), width: width))
                 }
@@ -243,6 +249,18 @@ struct StoryView: View {
         viewModel.resume()
     }
 
+    /// Warm the next images Kingfisher will be asked for, so each advance shows an already-cached
+    /// image instead of a placeholder. Cancels any in-flight prefetch first so a jump or
+    /// fast-forward doesn't keep fetching an abandoned path. The ViewModel decides *which* URLs.
+    private func prefetchUpcoming() {
+        prefetcher?.stop()
+        let urls = viewModel.upcomingImageURLs()
+        guard !urls.isEmpty else { return }
+        let prefetcher = ImagePrefetcher(urls: urls)
+        prefetcher.start()
+        self.prefetcher = prefetcher
+    }
+
     /// Render the active user plus its immediate neighbours — the only faces a single cube turn
     /// can reveal. Crucially this is keyed on the committed `currentUserIndex`, NOT the animating
     /// `position`: every transition targets a neighbour that is already in this set, so the
@@ -337,12 +355,12 @@ struct StoryView: View {
                 stories: [
                     Story(
                         id: "preview-story-1",
-                        imageURL: URL(string: "https://picsum.photos/id/102/900/1600")!,
+                        imageURL: URL(string: "https://picsum.photos/id/102/1080/1920")!,
                         createdAt: .now.addingTimeInterval(-3600)
                     ),
                     Story(
                         id: "preview-story-2",
-                        imageURL: URL(string: "https://picsum.photos/id/103/900/1600")!,
+                        imageURL: URL(string: "https://picsum.photos/id/103/1080/1920")!,
                         createdAt: .now.addingTimeInterval(-1800)
                     )
                 ]

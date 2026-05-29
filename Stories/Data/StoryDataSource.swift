@@ -1,16 +1,18 @@
 import Foundation
 
 enum StoryDataSource {
-    static func loadUsers() throws -> [User] {
-        guard let url = Bundle.main.url(forResource: "stories", withExtension: "json") else {
-            throw StoryDataSourceError.missingFile
-        }
+    nonisolated static func loadUsers() async throws -> [User] {
+        try await Task.detached(priority: .userInitiated) {
+            guard let url = Bundle.main.url(forResource: "stories", withExtension: "json") else {
+                throw StoryDataSourceError.missingFile
+            }
 
-        let data = try Data(contentsOf: url)
-        return try decodeUsers(from: data)
+            let data = try Data(contentsOf: url)
+            return try Self.decodeUsers(from: data)
+        }.value
     }
 
-    static func decodeUsers(from data: Data) throws -> [User] {
+    nonisolated static func decodeUsers(from data: Data) throws -> [User] {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return try decoder.decode([User].self, from: data)
