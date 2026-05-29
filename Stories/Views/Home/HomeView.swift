@@ -40,7 +40,7 @@ struct ContentView: View {
             avatarFrames = frames
         }
         .task {
-            loadUsers()
+            await loadUsers()
         }
     }
 

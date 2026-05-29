@@ -141,7 +141,7 @@ struct StoryView: View {
                             }
                         },
                         onDoubleTapLike: { location in likeWithHeartPop(at: location) },
-                        onClose: { onClose() }
+                        onClose: { onClose() },
                         onImageLoaded: { id in viewModel.markStoryImageLoaded(id, in: modelContext) },
                         onImageFailed: { id in viewModel.markStoryImageFailed(id) }
                     )
