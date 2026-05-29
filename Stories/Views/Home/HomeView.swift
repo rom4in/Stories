@@ -12,6 +12,7 @@ struct HomeView: View {
     // Hero transition state.
     @State private var avatarFrames: [Int: CGRect] = [:]
     @State private var sourceFrame: CGRect = .zero
+    @State private var storyRailScrollTargetID: Int?
     @State private var heroProgress: CGFloat = 0      // 0 = collapsed on avatar, 1 = full story
     @State private var dismissDrag: CGFloat = 0       // live downward dismiss-drag (points)
     @State private var isFullyOpen = false            // open animation finished, StoryView interactive
@@ -44,6 +45,7 @@ struct HomeView: View {
         }
         .onPreferenceChange(AvatarFrameKey.self) { frames in
             avatarFrames = frames
+            syncSourceFrameWithSelectedItem()
         }
         .task {
             await viewModel.loadUsers()
@@ -94,30 +96,39 @@ struct HomeView: View {
     private func storiesView(viewedStoryIDs: Set<String>) -> some View {
         let viewingStateManager = SwiftDataStoryViewingStateManager(modelContext: modelContext)
 
-        return ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: .twoXl) {
-                ForEach(viewModel.items) { item in
-                    Button {
-                        openStory(item, viewedStoryIDs: viewedStoryIDs)
-                    } label: {
-                        AvatarView(
-                            user: item.user,
-                            isUnseen: viewingStateManager.hasUnviewedStory(
-                                for: item.user,
-                                viewedStoryIDs: viewedStoryIDs
+        return ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(spacing: .twoXl) {
+                    ForEach(viewModel.items) { item in
+                        Button {
+                            openStory(item, viewedStoryIDs: viewedStoryIDs)
+                        } label: {
+                            AvatarView(
+                                user: item.user,
+                                isUnseen: viewingStateManager.hasUnviewedStory(
+                                    for: item.user,
+                                    viewedStoryIDs: viewedStoryIDs
+                                )
                             )
-                        )
-                        .reportAvatarFrame(id: item.id)
-                        .opacity(viewModel.selectedStoryItem?.id == item.id ? 0 : 1)
-                    }
-                    .buttonStyle(.plain)
-                    .onAppear {
-                        viewModel.appendPageIfNeeded(after: item)
+                            .reportAvatarFrame(id: item.id)
+                            .opacity(viewModel.selectedStoryItem?.id == item.id ? 0 : 1)
+                        }
+                        .id(item.id)
+                        .buttonStyle(.plain)
+                        .onAppear {
+                            viewModel.appendPageIfNeeded(after: item)
+                        }
                     }
                 }
             }
+            .contentMargins(.lg)
+            .onChange(of: storyRailScrollTargetID) { _, itemID in
+                guard let itemID else { return }
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    proxy.scrollTo(itemID, anchor: .center)
+                }
+            }
         }
-        .contentMargins(.lg)
         .frame(height: 120)
     }
 
@@ -166,6 +177,7 @@ struct HomeView: View {
                 onDismissDragChanged: handleDismissDrag,
                 onDismissDragEnded: handleDismissEnded,
                 onHeroContentChange: { viewModel.heroContent = $0 },
+                onCurrentUserIndexChange: focusStoryRail,
                 storySize: targetRect.size,
                 onClose: closeStory
             )
@@ -235,15 +247,13 @@ struct HomeView: View {
     private func openStory(_ item: InfiniteStoryItem, viewedStoryIDs: Set<String>) {
         guard !viewModel.users.isEmpty else { return }
 
-        let raw = avatarFrames[item.id] ?? .zero
-        sourceFrame = raw == .zero
-            ? .zero
-            : CGRect(x: raw.minX, y: raw.minY, width: raw.width, height: raw.width)
+        sourceFrame = avatarSourceFrame(for: item.id)
 
         isFullyOpen = false
         isDismissing = false
         dismissDrag = 0
         heroProgress = 0
+        storyRailScrollTargetID = item.id
         viewModel.openStory(item, viewedStoryIDs: viewedStoryIDs, sourceFrame: sourceFrame)
 
         withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
@@ -266,6 +276,27 @@ struct HomeView: View {
             heroProgress = 0
             dismissDrag = 0
         }
+    }
+
+    private func focusStoryRail(on userIndex: Int) {
+        guard let item = viewModel.retargetSelection(toCurrentUserIndex: userIndex) else { return }
+
+        storyRailScrollTargetID = item.id
+        syncSourceFrameWithSelectedItem()
+    }
+
+    private func syncSourceFrameWithSelectedItem() {
+        guard let itemID = viewModel.selectedStoryItem?.id else { return }
+        let frame = avatarSourceFrame(for: itemID)
+        if frame != .zero {
+            sourceFrame = frame
+        }
+    }
+
+    private func avatarSourceFrame(for itemID: Int) -> CGRect {
+        let raw = avatarFrames[itemID] ?? .zero
+        guard raw != .zero else { return .zero }
+        return CGRect(x: raw.minX, y: raw.minY, width: raw.width, height: raw.width)
     }
 
     private func handleDismissDrag(_ distance: CGFloat) {

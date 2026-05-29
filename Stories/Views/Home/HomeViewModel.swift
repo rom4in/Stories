@@ -71,12 +71,52 @@ final class HomeViewModel: ObservableObject {
         return id % users.count
     }
 
+    @discardableResult
+    func retargetSelection(toCurrentUserIndex currentUserIndex: Int) -> InfiniteStoryItem? {
+        guard
+            users.indices.contains(currentUserIndex),
+            let selectedStoryItem
+        else { return nil }
+
+        let selectedUserIndex = selectedStoryItem.id % users.count
+        let targetID = selectedStoryItem.id + currentUserIndex - selectedUserIndex
+
+        if targetID >= 0 {
+            appendPagesUntilItemExists(withID: targetID)
+            if items.indices.contains(targetID) {
+                let item = items[targetID]
+                self.selectedStoryItem = item
+                return item
+            }
+        }
+
+        guard let item = items.first(where: { $0.id % users.count == currentUserIndex }) else {
+            return nil
+        }
+        self.selectedStoryItem = item
+        return item
+    }
+
     private func seedInitialItems(from users: [User]) {
         items = InfiniteStoryItems.makePage(
             startIndex: 0,
             count: users.count * initialPageCount,
             from: users
         )
+    }
+
+    private func appendPagesUntilItemExists(withID itemID: Int) {
+        guard !users.isEmpty else { return }
+
+        while itemID >= items.count {
+            items.append(
+                contentsOf: InfiniteStoryItems.makePage(
+                    startIndex: items.count,
+                    count: users.count,
+                    from: users
+                )
+            )
+        }
     }
 
     private static func firstUnviewedStoryIndex(in user: User, viewedStoryIDs: Set<String>) -> Int {
