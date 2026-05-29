@@ -43,7 +43,7 @@ struct ContentView: View {
             }
         }
         .task {
-            loadUsers()
+            await loadUsers()
         }
     }
 
@@ -59,8 +59,7 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, minHeight: 120)
                 .padding(.horizontal, .lg)
         } else if users.isEmpty {
-            ProgressView()
-                .frame(maxWidth: .infinity, minHeight: 120)
+            StoriesListPlaceHolder()
         } else {
             storiesView(
                 viewedStoryIDs: viewedStoryIDs,
@@ -111,11 +110,11 @@ struct ContentView: View {
         }
     }
 
-    private func loadUsers() {
+    private func loadUsers() async {
         guard users.isEmpty else { return }
 
         do {
-            let loadedUsers = try StoryDataSource.loadUsers()
+            let loadedUsers = try await StoryDataSource.loadUsers()
             users = loadedUsers
             seedInitialItems(from: loadedUsers)
             loadingError = nil
