@@ -6,7 +6,11 @@ import UIKit
 
 struct StoryView: View {
 
-    @Environment(\.dismiss) private var dismiss
+    /// Height of the bottom message bar. The hero overlay subtracts this from the reader to size
+    /// the card it expands into, so the open animation lands on the story image rather than the
+    /// whole screen.
+    static let messageBarHeight: CGFloat = 90
+
     @Environment(\.modelContext) private var modelContext
     @StateObject private var viewModel: StoryViewModel
     @State private var isShowingHeartPop = false
@@ -15,14 +19,47 @@ struct StoryView: View {
     @State private var likeButtonAnimationID = 0
     @State private var holdToPauseTask: Task<Void, Never>?
     @State private var holdStartLocation: CGPoint?
+    @State private var dragAxis = DragAxis.undecided
+
+    /// Fully presented and not mid-dismiss. Gates the progress timer so a story can't
+    /// auto-advance during the open animation or a dismiss drag.
+    let isActive: Bool
+    /// Live downward dismiss-drag distance in points (>= 0).
+    let onDismissDragChanged: (CGFloat) -> Void
+    /// Dismiss drag released; `commit` is true once it passed the dismiss threshold.
+    let onDismissDragEnded: (Bool) -> Void
+    /// The on-screen avatar + story image, reported whenever the active story changes.
+    let onHeroContentChange: (StoryHeroContent) -> Void
+    /// Tear-down request: the close button, or the story run being exhausted.
+    let onClose: () -> Void
+
+    private let dragDecisionThreshold: CGFloat = 12
+    private let dismissCommitThreshold: CGFloat = 50
+
+    private enum DragAxis {
+        case undecided
+        case horizontal
+        case dismiss
+    }
+
     @State private var prefetcher: ImagePrefetcher?
 
     init(
         users: [User],
         initialUserIndex: Int,
         viewedStoryIDs: Set<String>,
-        likedStoryIDs: Set<String>
+        likedStoryIDs: Set<String>,
+        isActive: Bool = true,
+        onDismissDragChanged: @escaping (CGFloat) -> Void = { _ in },
+        onDismissDragEnded: @escaping (Bool) -> Void = { _ in },
+        onHeroContentChange: @escaping (StoryHeroContent) -> Void = { _ in },
+        onClose: @escaping () -> Void = {}
     ) {
+        self.isActive = isActive
+        self.onDismissDragChanged = onDismissDragChanged
+        self.onDismissDragEnded = onDismissDragEnded
+        self.onHeroContentChange = onHeroContentChange
+        self.onClose = onClose
         _viewModel = StateObject(
             wrappedValue: StoryViewModel(
                 users: users,
@@ -44,9 +81,9 @@ struct StoryView: View {
     private var populatedStoryView: some View {
         ZStack(alignment: .top) {
             Color.backgroundPrimary
-                .ignoresSafeArea()
             VStack(spacing: .zero) {
                 storyPager
+                    .padding(.top, .sm)
                 messageUI
             }
         }
@@ -54,15 +91,23 @@ struct StoryView: View {
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar)
         .task(id: viewModel.currentStory.id) {
+            viewModel.markCurrentStoryViewed(in: modelContext)
+            onHeroContentChange(
+                StoryHeroContent(
+                    avatarImageURL: viewModel.currentUser.avatarImageURL,
+                    storyImageURL: viewModel.currentStory.imageURL
+                )
+            )
             prefetchUpcoming()
         }
         .onReceive(timer) { _ in
+            guard isActive else { return }
             if viewModel.advanceProgress() {
-                dismiss()
+                onClose()
             }
         }
         .onDisappear {
-            cancelHoldToPause()
+            cancelHold()
             prefetcher?.stop()
         }
     }
@@ -97,11 +142,11 @@ struct StoryView: View {
                         onTapBack: { viewModel.showPreviousStory() },
                         onTapForward: {
                             if viewModel.showNextStory() {
-                                dismiss()
+                                onClose()
                             }
                         },
                         onDoubleTapLike: { location in likeWithHeartPop(at: location) },
-                        onClose: { dismiss() },
+                        onClose: { onClose() },
                         onImageLoaded: { id in viewModel.markStoryImageLoaded(id, in: modelContext) },
                         onImageFailed: { id in viewModel.markStoryImageFailed(id) }
                     )
@@ -118,52 +163,91 @@ struct StoryView: View {
                 }
             }
             .frame(width: width, height: geo.size.height)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 12)
-                    .onChanged { value in
-                        viewModel.dragChanged(translation: value.translation.width, width: width)
-                    }
-                    .onEnded { value in
-                        viewModel.dragEnded(predictedTranslation: value.predictedEndTranslation.width, width: width)
-                    }
-            )
-            .simultaneousGesture(holdToPauseGesture)
+            .contentShape(.rect)
+            .simultaneousGesture(unifiedDragGesture(width: width))
         }
     }
 
-    private var holdToPauseGesture: some Gesture {
+    /// A single drag that arbitrates every press on the pager into exactly one role: a
+    /// stationary hold (pause), a horizontal swipe (page between users), or a downward
+    /// swipe (interactive dismiss). Folding the old paging + hold-to-pause gestures into
+    /// one removes the simultaneous double-fire that flickered the chrome on swipe-down.
+    /// Attached `.simultaneousGesture` so the child tap zones keep receiving taps.
+    private func unifiedDragGesture(width: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 0)
             .onChanged { value in
-                updateHoldToPause(with: value)
+                updateDrag(with: value, width: width)
             }
-            .onEnded { _ in
-                cancelHoldToPause()
+            .onEnded { value in
+                endDrag(with: value, width: width)
             }
     }
 
-    private func updateHoldToPause(with value: DragGesture.Value) {
-        if holdStartLocation == nil {
-            holdStartLocation = value.startLocation
+    private func updateDrag(with value: DragGesture.Value, width: CGFloat) {
+        switch dragAxis {
+        case .undecided:
+            if holdStartLocation == nil {
+                holdStartLocation = value.startLocation
+                scheduleHoldToPause()
+            }
+
+            let dx = value.translation.width
+            let dy = value.translation.height
+            guard hypot(dx, dy) > dragDecisionThreshold else { return }
+
             holdToPauseTask?.cancel()
-            holdToPauseTask = Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(200))
-                guard !Task.isCancelled else { return }
-                viewModel.pause()
+            holdToPauseTask = nil
+
+            if dy > abs(dx) {
+                dragAxis = .dismiss
+                onDismissDragChanged(max(0, dy))
+            } else {
+                dragAxis = .horizontal
+                // A real swipe started: undo any pause the hold timer applied.
+                viewModel.resume()
+                viewModel.dragChanged(translation: dx, width: width)
             }
-        }
-
-        guard let holdStartLocation else { return }
-        let horizontalDistance = value.location.x - holdStartLocation.x
-        let verticalDistance = value.location.y - holdStartLocation.y
-        let travelDistance = sqrt(horizontalDistance * horizontalDistance + verticalDistance * verticalDistance)
-
-        if travelDistance > 12 {
-            cancelHoldToPause()
+        case .horizontal:
+            viewModel.dragChanged(translation: value.translation.width, width: width)
+        case .dismiss:
+            onDismissDragChanged(max(0, value.translation.height))
         }
     }
 
-    private func cancelHoldToPause() {
+    private func endDrag(with value: DragGesture.Value, width: CGFloat) {
+        let axis = dragAxis
+        dragAxis = .undecided
+        holdToPauseTask?.cancel()
+        holdToPauseTask = nil
+        holdStartLocation = nil
+
+        switch axis {
+        case .undecided:
+            // A tap or a stationary hold released: undo any pause it applied.
+            viewModel.resume()
+        case .horizontal:
+            viewModel.dragEnded(predictedTranslation: value.predictedEndTranslation.width, width: width)
+        case .dismiss:
+            let commit = value.translation.height > dismissCommitThreshold
+            onDismissDragEnded(commit)
+            // On a snap-back the story stays open, so restore chrome a hold may have paused.
+            // On commit we're leaving, so leave it be (the overlay hides StoryView anyway).
+            if !commit {
+                viewModel.resume()
+            }
+        }
+    }
+
+    private func scheduleHoldToPause() {
+        holdToPauseTask?.cancel()
+        holdToPauseTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            viewModel.pause()
+        }
+    }
+
+    private func cancelHold() {
         holdToPauseTask?.cancel()
         holdToPauseTask = nil
         holdStartLocation = nil
@@ -228,7 +312,7 @@ struct StoryView: View {
                 Image(systemName: "paperplane")
             }
         }
-        .frame(height: 90)
+        .frame(height: Self.messageBarHeight)
         .foregroundStyle(.textPrimary)
         .padding(.horizontal, .lg)
         .opacity(viewModel.isPaused ? 0 : 1)
