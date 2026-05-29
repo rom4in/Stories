@@ -14,6 +14,7 @@ struct StoriesListPlaceHolder: View {
         .contentMargins(.lg)
         .frame(height: 120)
         .foregroundStyle(.backgroundSecondary)
+        .shimmer()
     }
 
     private var avatarItem: some View {
