@@ -12,7 +12,7 @@ import SwiftData
 struct StoriesApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            HomeView()
         }
         .modelContainer(for: [ViewedStoryRecord.self, LikedStoryRecord.self])
     }

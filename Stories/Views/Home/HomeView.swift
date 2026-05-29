@@ -2,26 +2,20 @@ import SwiftUI
 import SwiftData
 import Kingfisher
 
-struct ContentView: View {
+struct HomeView: View {
 
+    @Environment(\.modelContext) private var modelContext
     @Query private var viewedStories: [ViewedStoryRecord]
     @Query private var likedStories: [LikedStoryRecord]
-    @State private var users: [User] = []
-    @State private var items: [InfiniteStoryItem] = []
-    @State private var isLoadingPage = false
-    @State private var loadingError: String?
+    @StateObject private var viewModel = HomeViewModel()
 
     // Hero transition state.
-    @State private var selectedStoryItem: InfiniteStoryItem?
     @State private var avatarFrames: [Int: CGRect] = [:]
     @State private var sourceFrame: CGRect = .zero
-    @State private var heroContent: StoryHeroContent?
     @State private var heroProgress: CGFloat = 0      // 0 = collapsed on avatar, 1 = full story
     @State private var dismissDrag: CGFloat = 0       // live downward dismiss-drag (points)
     @State private var isFullyOpen = false            // open animation finished, StoryView interactive
     @State private var isDismissing = false           // a dismiss drag / close is in flight
-
-    private let initialPageCount = 3
 
     var body: some View {
         let viewedStoryIDs = Set(viewedStories.map(\.storyID))
@@ -34,10 +28,10 @@ struct ContentView: View {
             ZStack {
                 Color.backgroundPrimary
 
-                homeContent(viewedStoryIDs: viewedStoryIDs, likedStoryIDs: likedStoryIDs)
-                    .allowsHitTesting(selectedStoryItem == nil)
+                homeContent(viewedStoryIDs: viewedStoryIDs)
+                    .allowsHitTesting(viewModel.selectedStoryItem == nil)
 
-                if selectedStoryItem != nil {
+                if viewModel.selectedStoryItem != nil {
                     storyPresentation(
                         screenSize: screenSize,
                         rootGlobalOrigin: rootGlobalOrigin,
@@ -52,21 +46,15 @@ struct ContentView: View {
             avatarFrames = frames
         }
         .task {
-            await loadUsers()
+            await viewModel.loadUsers()
         }
     }
 
-    private func homeContent(
-        viewedStoryIDs: Set<String>,
-        likedStoryIDs: Set<String>
-    ) -> some View {
+    private func homeContent(viewedStoryIDs: Set<String>) -> some View {
         NavigationStack {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack {
-                    storyListContent(
-                        viewedStoryIDs: viewedStoryIDs,
-                        likedStoryIDs: likedStoryIDs
-                    )
+                    storyListContent(viewedStoryIDs: viewedStoryIDs)
                     postsView
                 }
                 .toolbar {
@@ -86,55 +74,45 @@ struct ContentView: View {
                 .navigationBarTitleDisplayMode(.inline)
             }
         }
-        .task {
-            await loadUsers()
-        }
     }
 
     @ViewBuilder
-    private func storyListContent(
-        viewedStoryIDs: Set<String>,
-        likedStoryIDs: Set<String>
-    ) -> some View {
-        if let loadingError {
+    private func storyListContent(viewedStoryIDs: Set<String>) -> some View {
+        if let loadingError = viewModel.loadingError {
             Text(loadingError)
                 .font(.footnote)
                 .foregroundStyle(.textSecondary)
                 .frame(maxWidth: .infinity, minHeight: 120)
                 .padding(.horizontal, .lg)
-        } else if users.isEmpty {
+        } else if viewModel.users.isEmpty {
             StoriesListPlaceHolder()
         } else {
-            storiesView(
-                viewedStoryIDs: viewedStoryIDs,
-                likedStoryIDs: likedStoryIDs
-            )
+            storiesView(viewedStoryIDs: viewedStoryIDs)
         }
     }
 
-    private func storiesView(
-        viewedStoryIDs: Set<String>,
-        likedStoryIDs: Set<String>
-    ) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+    private func storiesView(viewedStoryIDs: Set<String>) -> some View {
+        let viewingStateManager = SwiftDataStoryViewingStateManager(modelContext: modelContext)
+
+        return ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: .twoXl) {
-                ForEach(items) { item in
+                ForEach(viewModel.items) { item in
                     Button {
                         openStory(item, viewedStoryIDs: viewedStoryIDs)
                     } label: {
                         AvatarView(
                             user: item.user,
-                            isUnseen: ViewedStoryStore.hasUnviewedStory(
+                            isUnseen: viewingStateManager.hasUnviewedStory(
                                 for: item.user,
                                 viewedStoryIDs: viewedStoryIDs
                             )
                         )
                         .reportAvatarFrame(id: item.id)
-                        .opacity(selectedStoryItem?.id == item.id ? 0 : 1)
+                        .opacity(viewModel.selectedStoryItem?.id == item.id ? 0 : 1)
                     }
                     .buttonStyle(.plain)
                     .onAppear {
-                        appendPageIfNeeded(after: item)
+                        viewModel.appendPageIfNeeded(after: item)
                     }
                 }
             }
@@ -180,14 +158,14 @@ struct ContentView: View {
 
         ZStack {
             StoryView(
-                users: users,
-                initialUserIndex: storyInitialIndex,
+                users: viewModel.users,
+                initialUserIndex: viewModel.storyInitialIndex(),
                 viewedStoryIDs: viewedStoryIDs,
                 likedStoryIDs: likedStoryIDs,
                 isActive: interactive,
                 onDismissDragChanged: handleDismissDrag,
                 onDismissDragEnded: handleDismissEnded,
-                onHeroContentChange: { heroContent = $0 },
+                onHeroContentChange: { viewModel.heroContent = $0 },
                 onClose: closeStory
             )
             .opacity(interactive ? 1 : 0)
@@ -212,14 +190,14 @@ struct ContentView: View {
     private func heroCard(avatarOpacity: CGFloat, imageSize: CGSize) -> some View {
         ZStack {
             Color.black
-            if let url = heroContent?.storyImageURL {
+            if let url = viewModel.heroContent?.storyImageURL {
                 KFImage.url(url)
                     .resizable()
                     .scaledToFill()
                     .frame(width: imageSize.width, height: imageSize.height)
                     .clipped()
             }
-            if let url = heroContent?.avatarImageURL {
+            if let url = viewModel.heroContent?.avatarImageURL {
                 KFImage.url(url)
                     .resizable()
                     .scaledToFill()
@@ -253,31 +231,19 @@ struct ContentView: View {
         return max(0, heroProgress - dragFade)
     }
 
-    private var storyInitialIndex: Int {
-        guard let id = selectedStoryItem?.id, !users.isEmpty else { return 0 }
-        return id % users.count
-    }
-
     private func openStory(_ item: InfiniteStoryItem, viewedStoryIDs: Set<String>) {
-        guard !users.isEmpty else { return }
+        guard !viewModel.users.isEmpty else { return }
 
         let raw = avatarFrames[item.id] ?? .zero
         sourceFrame = raw == .zero
             ? .zero
             : CGRect(x: raw.minX, y: raw.minY, width: raw.width, height: raw.width)
 
-        let user = item.user
-        let firstUnviewed = user.stories.firstIndex { !viewedStoryIDs.contains($0.id) } ?? 0
-        let storyURL = user.stories.indices.contains(firstUnviewed)
-            ? user.stories[firstUnviewed].imageURL
-            : user.avatarImageURL
-        heroContent = StoryHeroContent(avatarImageURL: user.avatarImageURL, storyImageURL: storyURL)
-
         isFullyOpen = false
         isDismissing = false
         dismissDrag = 0
         heroProgress = 0
-        selectedStoryItem = item
+        viewModel.openStory(item, viewedStoryIDs: viewedStoryIDs, sourceFrame: sourceFrame)
 
         withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
             heroProgress = 1
@@ -293,8 +259,7 @@ struct ContentView: View {
             heroProgress = 0
             dismissDrag = 0
         } completion: {
-            selectedStoryItem = nil
-            heroContent = nil
+            viewModel.resetSelection()
             sourceFrame = .zero
             isDismissing = false
             heroProgress = 0
@@ -330,46 +295,9 @@ struct ContentView: View {
             }
         }
     }
-
-    private func loadUsers() async {
-        guard users.isEmpty else { return }
-
-        do {
-            let loadedUsers = try await StoryDataSource.loadUsers()
-            users = loadedUsers
-            seedInitialItems(from: loadedUsers)
-            loadingError = nil
-        } catch {
-            loadingError = error.localizedDescription
-        }
-    }
-
-    private func seedInitialItems(from users: [User]) {
-        items = InfiniteStoryItems.makePage(
-            startIndex: 0,
-            count: users.count * initialPageCount,
-            from: users
-        )
-    }
-
-    private func appendPageIfNeeded(after item: InfiniteStoryItem) {
-        guard !users.isEmpty, !isLoadingPage else { return }
-        guard item.id >= items.count - users.count else { return }
-
-        isLoadingPage = true
-        defer { isLoadingPage = false }
-
-        items.append(
-            contentsOf: InfiniteStoryItems.makePage(
-                startIndex: items.count,
-                count: users.count,
-                from: users
-            )
-        )
-    }
 }
 
 #Preview {
-    ContentView()
+    HomeView()
         .modelContainer(for: [ViewedStoryRecord.self, LikedStoryRecord.self], inMemory: true)
 }

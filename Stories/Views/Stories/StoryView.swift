@@ -44,6 +44,14 @@ struct StoryView: View {
 
     @State private var prefetcher: ImagePrefetcher?
 
+    private var viewingStateManager: SwiftDataStoryViewingStateManager {
+        SwiftDataStoryViewingStateManager(modelContext: modelContext)
+    }
+
+    private var likeStateManager: SwiftDataStoryLikeStateManager {
+        SwiftDataStoryLikeStateManager(modelContext: modelContext)
+    }
+
     init(
         users: [User],
         initialUserIndex: Int,
@@ -91,7 +99,7 @@ struct StoryView: View {
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar)
         .task(id: viewModel.currentStory.id) {
-            viewModel.markCurrentStoryViewed(in: modelContext)
+            viewModel.markCurrentStoryViewed(using: viewingStateManager)
             onHeroContentChange(
                 StoryHeroContent(
                     avatarImageURL: viewModel.currentUser.avatarImageURL,
@@ -147,7 +155,7 @@ struct StoryView: View {
                         },
                         onDoubleTapLike: { location in likeWithHeartPop(at: location) },
                         onClose: { onClose() },
-                        onImageLoaded: { id in viewModel.markStoryImageLoaded(id, in: modelContext) },
+                        onImageLoaded: { id in viewModel.markStoryImageLoaded(id, using: viewingStateManager) },
                         onImageFailed: { id in viewModel.markStoryImageFailed(id) }
                     )
                     .modifier(CubePage(offset: Double(index) - Double(viewModel.position), width: width))
@@ -297,7 +305,7 @@ struct StoryView: View {
                 .disabled(true)
 
             Button {
-                if viewModel.toggleLike(in: modelContext) {
+                if viewModel.toggleLike(using: likeStateManager) {
                     playLikeFeedback()
                 }
             } label: {
@@ -320,7 +328,7 @@ struct StoryView: View {
     }
 
     private func likeWithHeartPop(at location: CGPoint) {
-        if viewModel.like(in: modelContext) {
+        if viewModel.like(using: likeStateManager) {
             playLikeFeedback()
         }
 
