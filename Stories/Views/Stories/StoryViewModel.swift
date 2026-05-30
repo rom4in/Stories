@@ -17,7 +17,7 @@ final class StoryViewModel: ObservableObject {
     @Published private(set) var progress = 0.0
     @Published private(set) var viewedStoryIDs: Set<String>
     @Published private(set) var likedStoryIDs: Set<String>
-    private let storyStateUseCases: StoryStateUseCases
+    private let store: StoryStateStore
 
     /// Stories whose image has loaded this session (from cache or network); together with
     /// `failedStoryIDs` this gates the progress timer so a story can't tick by while still loading.
@@ -43,18 +43,22 @@ final class StoryViewModel: ObservableObject {
     init(
         users: [User],
         initialUserIndex: Int,
-        viewedStoryIDs: Set<String>,
-        likedStoryIDs: Set<String>,
-        storyStateUseCases: StoryStateUseCases = .noop
+        store: StoryStateStore? = nil
     ) {
+        // `.inMemory()` is main-actor-isolated, so it can't be a default argument (those evaluate
+        // in a nonisolated context); resolve it here in the @MainActor init for previews/tests
+        // that omit a store.
+        let store = store ?? .inMemory()
         self.users = users
-        self.viewedStoryIDs = viewedStoryIDs
-        self.likedStoryIDs = likedStoryIDs
-        self.storyStateUseCases = storyStateUseCases
+        self.store = store
+        // Snapshot the persisted state once: the viewer keeps stable seen/liked sets for its
+        // session and writes changes through to the store.
+        self.viewedStoryIDs = store.viewedStoryIDs
+        self.likedStoryIDs = store.likedStoryIDs
 
         let boundedUserIndex = users.indices.contains(initialUserIndex) ? initialUserIndex : 0
         let initialStoryIndex = users.indices.contains(boundedUserIndex)
-            ? Self.firstUnviewedStoryIndex(in: users[boundedUserIndex], viewedStoryIDs: viewedStoryIDs)
+            ? Self.firstUnviewedStoryIndex(in: users[boundedUserIndex], viewedStoryIDs: store.viewedStoryIDs)
             : 0
 
         currentUserIndex = boundedUserIndex
@@ -130,7 +134,7 @@ final class StoryViewModel: ObservableObject {
         guard hasStories else { return }
 
         viewedStoryIDs.insert(currentStory.id)
-        storyStateUseCases.markViewed(currentStory)
+        store.markViewed(currentStory)
     }
 
     /// A story's image finished loading (from cache or network). Warms the loading-placeholder
@@ -282,7 +286,7 @@ final class StoryViewModel: ObservableObject {
             likedStoryIDs.remove(currentStory.id)
         }
 
-        storyStateUseCases.setLiked(currentStory, liked)
+        store.setLiked(currentStory, liked: liked)
     }
 
     private static func firstUnviewedStoryIndex(in user: User, viewedStoryIDs: Set<String>) -> Int {

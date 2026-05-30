@@ -6,14 +6,15 @@
 //
 
 import SwiftUI
-import SwiftData
 
 @main
 struct StoriesApp: App {
+    @StateObject private var storyState = StoryStateStore.persistent()
+
     var body: some Scene {
         WindowGroup {
             HomeView()
+                .environmentObject(storyState)
         }
-        .modelContainer(for: [ViewedStoryRecord.self, LikedStoryRecord.self])
     }
 }

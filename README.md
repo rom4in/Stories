@@ -11,12 +11,12 @@ An Instagram-style Stories feature built with SwiftUI, for a time-boxed iOS engi
 
 ## Architecture
 
-The code is organised into layers with protocol- and closure-based seams so the logic is testable in isolation:
+The code is organised into layers so the logic is testable in isolation:
 
-- **Domain** (`Domain/`) — `StoryRepository` and the story-state protocols, plus `LoadStoriesUseCase` and `StoryStateUseCases`, modelled as small structs of closures for lightweight dependency injection.
-- **Data** (`Data/`) — `StoryDataSource` loads and decodes the bundled `stories.json` off the main actor; `BundleStoryRepository` adapts it to the domain. `InfiniteStoryItems` builds the repeating rail, preserving stable row identities so viewed/liked state stays consistent as the data repeats.
-- **Persistence** (`Persistence/`) — `ViewedStoryRecord` / `LikedStoryRecord` are SwiftData `@Model`s keyed by stable story ID; the stores keep fetch/save out of the view bodies.
-- **Presentation** (`Views/`) — MVVM. `HomeViewModel` owns loading and pagination; `StoryViewModel` owns the viewer's state machine (progress timer, navigation, like/seen). Views read persisted state via `@Query` and pass it down; writes go through the `StoryStateUseCases` seam.
+- **Domain** (`Domain/`) — `StoryRepository` and `LoadStoriesUseCase` form the loading seam; `LoadStoriesUseCase` is a small struct of closures for lightweight dependency injection.
+- **Data** (`Data/`) — `StoryDataSource` loads and decodes the bundled `stories.json` off the main actor; `BundleStoryRepository` adapts it to the domain. `InfiniteStoryItems` builds the repeating rail, preserving stable row identities so seen/liked state stays consistent as the data repeats.
+- **State & persistence** — `StoryStateStore` is the single `@MainActor` `ObservableObject` source of truth for seen/liked state. It loads the persisted IDs into in-memory sets at launch, serves reads from them, and writes through to the SwiftData `@Model` records (`ViewedStoryRecord` / `LikedStoryRecord`). SwiftData is confined entirely to this type, so no view touches `@Query` or the records.
+- **Presentation** (`Views/`) — MVVM. `HomeViewModel` owns loading and pagination; `StoryViewModel` owns the viewer's state machine (progress timer, navigation, like/seen). The home rail observes `StoryStateStore` for live seen-state updates; the viewer snapshots its state on open and writes changes back through the store.
 
 ## Image loading
 
@@ -28,10 +28,11 @@ Kingfisher handles remote image loading, caching, and prefetching of upcoming st
 
 ## Testing
 
-A `StoriesTests` target (Swift Testing) covers the pure logic with ~30 tests and no SwiftData or network:
+A `StoriesTests` target (Swift Testing) covers the logic with no network — SwiftData appears only as a fast in-memory store:
 
 - `InfiniteStoryItemsTests` — pagination and wrap-around math.
-- `StoryViewModelTests` — initial position, progress-timer gating (image-ready / failed / paused), navigation, and like/seen state + persistence (via a recording test double).
+- `StoryViewModelTests` — initial position, progress-timer gating (image-ready / failed / paused), navigation, and like/seen state written through to the store.
+- `StoryStateStoreTests` — real SwiftData round-trips against an in-memory container (state survives a reload, idempotent writes, ring logic).
 - `HomeViewModelTests` — loading (success / error / idempotency), pagination thresholds, and rail↔viewer alignment.
 
 Run with **⌘U**, or:

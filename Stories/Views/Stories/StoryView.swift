@@ -49,9 +49,7 @@ struct StoryView: View {
     init(
         users: [User],
         initialUserIndex: Int,
-        viewedStoryIDs: Set<String>,
-        likedStoryIDs: Set<String>,
-        storyStateUseCases: StoryStateUseCases = .noop,
+        store: StoryStateStore,
         isActive: Bool = true,
         onDismissDragChanged: @escaping (CGFloat) -> Void = { _ in },
         onDismissDragEnded: @escaping (Bool) -> Void = { _ in },
@@ -71,9 +69,7 @@ struct StoryView: View {
             wrappedValue: StoryViewModel(
                 users: users,
                 initialUserIndex: initialUserIndex,
-                viewedStoryIDs: viewedStoryIDs,
-                likedStoryIDs: likedStoryIDs,
-                storyStateUseCases: storyStateUseCases
+                store: store
             )
         )
     }
@@ -383,7 +379,6 @@ struct StoryView: View {
             )
         ],
         initialUserIndex: 0,
-        viewedStoryIDs: [],
-        likedStoryIDs: []
+        store: .inMemory()
     )
 }
