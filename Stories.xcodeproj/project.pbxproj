@@ -10,14 +10,30 @@
 		E8017F552FC8707900190122 /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = E8017F542FC8707900190122 /* Kingfisher */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		F1A1B2C3D4E5F60718293A08 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E8B82E282FC83AB8009A7E6F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E8B82E2F2FC83AB8009A7E6F;
+			remoteInfo = Stories;
+		};
+/* End PBXContainerItemProxy section */
+
 /* Begin PBXFileReference section */
 		E8B82E302FC83AB8009A7E6F /* Stories.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Stories.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F1A1B2C3D4E5F60718293A02 /* StoriesTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = StoriesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		E8B82E322FC83AB8009A7E6F /* Stories */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Stories;
+			sourceTree = "<group>";
+		};
+		F1A1B2C3D4E5F60718293A03 /* StoriesTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = StoriesTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -31,6 +47,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F1A1B2C3D4E5F60718293A05 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -38,6 +61,7 @@
 			isa = PBXGroup;
 			children = (
 				E8B82E322FC83AB8009A7E6F /* Stories */,
+				F1A1B2C3D4E5F60718293A03 /* StoriesTests */,
 				E8B82E312FC83AB8009A7E6F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -46,6 +70,7 @@
 			isa = PBXGroup;
 			children = (
 				E8B82E302FC83AB8009A7E6F /* Stories.app */,
+				F1A1B2C3D4E5F60718293A02 /* StoriesTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -76,6 +101,29 @@
 			productReference = E8B82E302FC83AB8009A7E6F /* Stories.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F1A1B2C3D4E5F60718293A01 /* StoriesTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F1A1B2C3D4E5F60718293A09 /* Build configuration list for PBXNativeTarget "StoriesTests" */;
+			buildPhases = (
+				F1A1B2C3D4E5F60718293A04 /* Sources */,
+				F1A1B2C3D4E5F60718293A05 /* Frameworks */,
+				F1A1B2C3D4E5F60718293A06 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F1A1B2C3D4E5F60718293A07 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				F1A1B2C3D4E5F60718293A03 /* StoriesTests */,
+			);
+			name = StoriesTests;
+			packageProductDependencies = (
+			);
+			productName = StoriesTests;
+			productReference = F1A1B2C3D4E5F60718293A02 /* StoriesTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -88,6 +136,10 @@
 				TargetAttributes = {
 					E8B82E2F2FC83AB8009A7E6F = {
 						CreatedOnToolsVersion = 26.2;
+					};
+					F1A1B2C3D4E5F60718293A01 = {
+						CreatedOnToolsVersion = 26.2;
+						TestTargetID = E8B82E2F2FC83AB8009A7E6F;
 					};
 				};
 			};
@@ -109,12 +161,20 @@
 			projectRoot = "";
 			targets = (
 				E8B82E2F2FC83AB8009A7E6F /* Stories */,
+				F1A1B2C3D4E5F60718293A01 /* StoriesTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		E8B82E2E2FC83AB8009A7E6F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F1A1B2C3D4E5F60718293A06 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -131,7 +191,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F1A1B2C3D4E5F60718293A04 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F1A1B2C3D4E5F60718293A07 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E8B82E2F2FC83AB8009A7E6F /* Stories */;
+			targetProxy = F1A1B2C3D4E5F60718293A08 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		E8B82E392FC83ABA009A7E6F /* Debug */ = {
@@ -337,6 +412,48 @@
 			};
 			name = Release;
 		};
+		F1A1B2C3D4E5F60718293A0A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = V7S37T583D;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.romainderrien.StoriesTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Stories.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Stories";
+			};
+			name = Debug;
+		};
+		F1A1B2C3D4E5F60718293A0B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = V7S37T583D;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.romainderrien.StoriesTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Stories.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Stories";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -354,6 +471,15 @@
 			buildConfigurations = (
 				E8B82E3C2FC83ABA009A7E6F /* Debug */,
 				E8B82E3D2FC83ABA009A7E6F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F1A1B2C3D4E5F60718293A09 /* Build configuration list for PBXNativeTarget "StoriesTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F1A1B2C3D4E5F60718293A0A /* Debug */,
+				F1A1B2C3D4E5F60718293A0B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
