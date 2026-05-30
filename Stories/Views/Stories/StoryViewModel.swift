@@ -17,6 +17,7 @@ final class StoryViewModel: ObservableObject {
     @Published private(set) var progress = 0.0
     @Published private(set) var viewedStoryIDs: Set<String>
     @Published private(set) var likedStoryIDs: Set<String>
+    private let storyStateUseCases: StoryStateUseCases
 
     /// Stories whose image has loaded this session (from cache or network); together with
     /// `failedStoryIDs` this gates the progress timer so a story can't tick by while still loading.
@@ -43,11 +44,13 @@ final class StoryViewModel: ObservableObject {
         users: [User],
         initialUserIndex: Int,
         viewedStoryIDs: Set<String>,
-        likedStoryIDs: Set<String>
+        likedStoryIDs: Set<String>,
+        storyStateUseCases: StoryStateUseCases = .noop
     ) {
         self.users = users
         self.viewedStoryIDs = viewedStoryIDs
         self.likedStoryIDs = likedStoryIDs
+        self.storyStateUseCases = storyStateUseCases
 
         let boundedUserIndex = users.indices.contains(initialUserIndex) ? initialUserIndex : 0
         let initialStoryIndex = users.indices.contains(boundedUserIndex)
@@ -123,20 +126,20 @@ final class StoryViewModel: ObservableObject {
         return urls
     }
 
-    func markCurrentStoryViewed(using viewingStateManager: any StoryViewingStateManaging) {
+    func markCurrentStoryViewed() {
         guard hasStories else { return }
 
         viewedStoryIDs.insert(currentStory.id)
-        viewingStateManager.markViewed(currentStory)
+        storyStateUseCases.markViewed(currentStory)
     }
 
     /// A story's image finished loading (from cache or network). Warms the loading-placeholder
     /// and progress-timer gates, and—when it's the story on screen—marks it viewed now that the
     /// user is actually seeing it rather than a spinner.
-    func markStoryImageLoaded(_ storyID: String, using viewingStateManager: any StoryViewingStateManaging) {
+    func markStoryImageLoaded(_ storyID: String) {
         loadedStoryIDs.insert(storyID)
         guard hasStories, storyID == currentStory.id else { return }
-        markCurrentStoryViewed(using: viewingStateManager)
+        markCurrentStoryViewed()
     }
 
     /// A story's image failed to load. Releases the progress-timer gate so the viewer doesn't
@@ -146,19 +149,19 @@ final class StoryViewModel: ObservableObject {
     }
 
     @discardableResult
-    func toggleLike(using likeStateManager: any StoryLikeStateManaging) -> Bool {
+    func toggleLike() -> Bool {
         guard hasStories else { return false }
 
         let shouldLike = !isCurrentStoryLiked
-        setCurrentStoryLiked(shouldLike, using: likeStateManager)
+        setCurrentStoryLiked(shouldLike)
         return shouldLike
     }
 
     @discardableResult
-    func like(using likeStateManager: any StoryLikeStateManaging) -> Bool {
+    func like() -> Bool {
         guard hasStories, !isCurrentStoryLiked else { return false }
 
-        setCurrentStoryLiked(true, using: likeStateManager)
+        setCurrentStoryLiked(true)
         return true
     }
 
@@ -272,14 +275,14 @@ final class StoryViewModel: ObservableObject {
         return candidate
     }
 
-    private func setCurrentStoryLiked(_ liked: Bool, using likeStateManager: any StoryLikeStateManaging) {
+    private func setCurrentStoryLiked(_ liked: Bool) {
         if liked {
             likedStoryIDs.insert(currentStory.id)
         } else {
             likedStoryIDs.remove(currentStory.id)
         }
 
-        likeStateManager.setLiked(currentStory, liked: liked)
+        storyStateUseCases.setLiked(currentStory, liked)
     }
 
     private static func firstUnviewedStoryIndex(in user: User, viewedStoryIDs: Set<String>) -> Int {

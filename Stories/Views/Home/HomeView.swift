@@ -94,7 +94,7 @@ struct HomeView: View {
     }
 
     private func storiesView(viewedStoryIDs: Set<String>) -> some View {
-        let viewingStateManager = SwiftDataStoryViewingStateManager(modelContext: modelContext)
+        let storyStateUseCases = StoryStateUseCases.swiftData(modelContext: modelContext)
 
         return ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
@@ -105,10 +105,7 @@ struct HomeView: View {
                         } label: {
                             AvatarView(
                                 user: item.user,
-                                isUnseen: viewingStateManager.hasUnviewedStory(
-                                    for: item.user,
-                                    viewedStoryIDs: viewedStoryIDs
-                                )
+                                isUnseen: storyStateUseCases.hasUnviewedStory(item.user, viewedStoryIDs)
                             )
                             .reportAvatarFrame(id: item.id)
                             .opacity(viewModel.selectedStoryItem?.id == item.id ? 0 : 1)
@@ -166,6 +163,7 @@ struct HomeView: View {
         let corner = lerp(min(source.width, source.height) / 2, 8, p)
         let avatarOpacity = max(0, 1 - p * 1.6)
         let interactive = isFullyOpen && !isDismissing
+        let storyStateUseCases = StoryStateUseCases.swiftData(modelContext: modelContext)
 
         ZStack {
             StoryView(
@@ -173,6 +171,7 @@ struct HomeView: View {
                 initialUserIndex: viewModel.storyInitialIndex(),
                 viewedStoryIDs: viewedStoryIDs,
                 likedStoryIDs: likedStoryIDs,
+                storyStateUseCases: storyStateUseCases,
                 isActive: interactive,
                 onDismissDragChanged: handleDismissDrag,
                 onDismissDragEnded: handleDismissEnded,

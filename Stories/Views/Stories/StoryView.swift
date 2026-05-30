@@ -1,6 +1,5 @@
 import Combine
 import SwiftUI
-import SwiftData
 import Kingfisher
 import UIKit
 
@@ -11,7 +10,6 @@ struct StoryView: View {
     /// whole screen.
     static let messageBarHeight: CGFloat = 90
 
-    @Environment(\.modelContext) private var modelContext
     @StateObject private var viewModel: StoryViewModel
     @State private var isShowingHeartPop = false
     @State private var heartPopID = 0
@@ -48,19 +46,12 @@ struct StoryView: View {
 
     @State private var prefetcher: ImagePrefetcher?
 
-    private var viewingStateManager: SwiftDataStoryViewingStateManager {
-        SwiftDataStoryViewingStateManager(modelContext: modelContext)
-    }
-
-    private var likeStateManager: SwiftDataStoryLikeStateManager {
-        SwiftDataStoryLikeStateManager(modelContext: modelContext)
-    }
-
     init(
         users: [User],
         initialUserIndex: Int,
         viewedStoryIDs: Set<String>,
         likedStoryIDs: Set<String>,
+        storyStateUseCases: StoryStateUseCases = .noop,
         isActive: Bool = true,
         onDismissDragChanged: @escaping (CGFloat) -> Void = { _ in },
         onDismissDragEnded: @escaping (Bool) -> Void = { _ in },
@@ -81,7 +72,8 @@ struct StoryView: View {
                 users: users,
                 initialUserIndex: initialUserIndex,
                 viewedStoryIDs: viewedStoryIDs,
-                likedStoryIDs: likedStoryIDs
+                likedStoryIDs: likedStoryIDs,
+                storyStateUseCases: storyStateUseCases
             )
         )
     }
@@ -108,7 +100,7 @@ struct StoryView: View {
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar)
         .task(id: viewModel.currentStory.id) {
-            viewModel.markCurrentStoryViewed(using: viewingStateManager)
+            viewModel.markCurrentStoryViewed()
             onHeroContentChange(
                 StoryHeroContent(
                     avatarImageURL: viewModel.currentUser.avatarImageURL,
@@ -165,7 +157,7 @@ struct StoryView: View {
                         },
                         onDoubleTapLike: { location in likeWithHeartPop(at: location) },
                         onClose: { onClose() },
-                        onImageLoaded: { id in viewModel.markStoryImageLoaded(id, using: viewingStateManager) },
+                        onImageLoaded: { id in viewModel.markStoryImageLoaded(id) },
                         onImageFailed: { id in viewModel.markStoryImageFailed(id) }
                     )
                     .frame(width: width, height: geo.size.height)
@@ -316,7 +308,7 @@ struct StoryView: View {
                 .disabled(true)
 
             Button {
-                if viewModel.toggleLike(using: likeStateManager) {
+                if viewModel.toggleLike() {
                     playLikeFeedback()
                 }
             } label: {
@@ -339,7 +331,7 @@ struct StoryView: View {
     }
 
     private func likeWithHeartPop(at location: CGPoint) {
-        if viewModel.like(using: likeStateManager) {
+        if viewModel.like() {
             playLikeFeedback()
         }
 
@@ -394,5 +386,4 @@ struct StoryView: View {
         viewedStoryIDs: [],
         likedStoryIDs: []
     )
-    .modelContainer(for: [ViewedStoryRecord.self, LikedStoryRecord.self], inMemory: true)
 }
