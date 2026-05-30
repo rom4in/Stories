@@ -1,5 +1,4 @@
 import Combine
-import CoreGraphics
 import Foundation
 
 @MainActor
@@ -47,9 +46,8 @@ final class HomeViewModel: ObservableObject {
         )
     }
 
-    func openStory(_ item: InfiniteStoryItem, viewedStoryIDs: Set<String>, sourceFrame: CGRect) {
+    func openStory(_ item: InfiniteStoryItem, viewedStoryIDs: Set<String>) {
         guard !users.isEmpty else { return }
-        _ = sourceFrame
 
         let user = item.user
         let firstUnviewed = Self.firstUnviewedStoryIndex(in: user, viewedStoryIDs: viewedStoryIDs)

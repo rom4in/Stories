@@ -1,4 +1,3 @@
-import CoreGraphics
 import Testing
 @testable import Stories
 
@@ -75,7 +74,7 @@ struct HomeViewModelTests {
 
     @Test func storyInitialIndexWrapsByUserCount() async {
         let vm = await loadedViewModel(userCount: 3)
-        vm.openStory(vm.items[7], viewedStoryIDs: [], sourceFrame: .zero) // id 7
+        vm.openStory(vm.items[7], viewedStoryIDs: []) // id 7
 
         #expect(vm.storyInitialIndex() == 1) // 7 % 3
     }
@@ -84,7 +83,7 @@ struct HomeViewModelTests {
         let vm = await loadedViewModel(userCount: 3)
         let item = vm.items[4]
 
-        vm.openStory(item, viewedStoryIDs: [], sourceFrame: .zero)
+        vm.openStory(item, viewedStoryIDs: [])
 
         #expect(vm.selectedStoryItem?.id == item.id)
         #expect(vm.heroContent != nil)
@@ -95,7 +94,7 @@ struct HomeViewModelTests {
     /// onto the right avatar.
     @Test func retargetSelectionLandsOnRequestedUser() async {
         let vm = await loadedViewModel(userCount: 3)
-        vm.openStory(vm.items[1], viewedStoryIDs: [], sourceFrame: .zero)
+        vm.openStory(vm.items[1], viewedStoryIDs: [])
 
         for requestedUserIndex in [0, 1, 2] {
             let item = vm.retargetSelection(toCurrentUserIndex: requestedUserIndex)

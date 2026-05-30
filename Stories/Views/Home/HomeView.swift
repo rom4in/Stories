@@ -253,7 +253,7 @@ struct HomeView: View {
         dismissDrag = 0
         heroProgress = 0
         storyRailScrollTargetID = item.id
-        viewModel.openStory(item, viewedStoryIDs: viewedStoryIDs, sourceFrame: sourceFrame)
+        viewModel.openStory(item, viewedStoryIDs: viewedStoryIDs)
 
         withAnimation(.spring(response: 0.26, dampingFraction: 0.84)) {
             heroProgress = 1
