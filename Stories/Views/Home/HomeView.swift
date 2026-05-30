@@ -1,12 +1,9 @@
 import SwiftUI
-import SwiftData
 import Kingfisher
 
 struct HomeView: View {
 
-    @Environment(\.modelContext) private var modelContext
-    @Query private var viewedStories: [ViewedStoryRecord]
-    @Query private var likedStories: [LikedStoryRecord]
+    @EnvironmentObject private var store: StoryStateStore
     @StateObject private var viewModel = HomeViewModel()
 
     // Hero transition state.
@@ -19,8 +16,7 @@ struct HomeView: View {
     @State private var isDismissing = false           // a dismiss drag / close is in flight
 
     var body: some View {
-        let viewedStoryIDs = Set(viewedStories.map(\.storyID))
-        let likedStoryIDs = Set(likedStories.map(\.storyID))
+        let viewedStoryIDs = store.viewedStoryIDs
 
         GeometryReader { proxy in
             let screenSize = proxy.size
@@ -35,9 +31,7 @@ struct HomeView: View {
                 if viewModel.selectedStoryItem != nil {
                     storyPresentation(
                         screenSize: screenSize,
-                        rootGlobalOrigin: rootGlobalOrigin,
-                        viewedStoryIDs: viewedStoryIDs,
-                        likedStoryIDs: likedStoryIDs
+                        rootGlobalOrigin: rootGlobalOrigin
                     )
                     .zIndex(1)
                 }
@@ -94,9 +88,7 @@ struct HomeView: View {
     }
 
     private func storiesView(viewedStoryIDs: Set<String>) -> some View {
-        let storyStateUseCases = StoryStateUseCases.swiftData(modelContext: modelContext)
-
-        return ScrollViewReader { proxy in
+        ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: .twoXl) {
                     ForEach(viewModel.items) { item in
@@ -105,7 +97,7 @@ struct HomeView: View {
                         } label: {
                             AvatarView(
                                 user: item.user,
-                                isUnseen: storyStateUseCases.hasUnviewedStory(item.user, viewedStoryIDs)
+                                isUnseen: store.hasUnviewedStory(for: item.user)
                             )
                             .reportAvatarFrame(id: item.id)
                             .opacity(viewModel.selectedStoryItem?.id == item.id ? 0 : 1)
@@ -134,9 +126,7 @@ struct HomeView: View {
     @ViewBuilder
     private func storyPresentation(
         screenSize: CGSize,
-        rootGlobalOrigin: CGPoint,
-        viewedStoryIDs: Set<String>,
-        likedStoryIDs: Set<String>
+        rootGlobalOrigin: CGPoint
     ) -> some View {
         let targetRect = CGRect(
             x: 0,
@@ -163,15 +153,12 @@ struct HomeView: View {
         let corner = lerp(min(source.width, source.height) / 2, 8, p)
         let avatarOpacity = max(0, 1 - p * 1.6)
         let interactive = isFullyOpen && !isDismissing
-        let storyStateUseCases = StoryStateUseCases.swiftData(modelContext: modelContext)
 
         ZStack {
             StoryView(
                 users: viewModel.users,
                 initialUserIndex: viewModel.storyInitialIndex(),
-                viewedStoryIDs: viewedStoryIDs,
-                likedStoryIDs: likedStoryIDs,
-                storyStateUseCases: storyStateUseCases,
+                store: store,
                 isActive: interactive,
                 onDismissDragChanged: handleDismissDrag,
                 onDismissDragEnded: handleDismissEnded,
@@ -330,5 +317,5 @@ struct HomeView: View {
 
 #Preview {
     HomeView()
-        .modelContainer(for: [ViewedStoryRecord.self, LikedStoryRecord.self], inMemory: true)
+        .environmentObject(StoryStateStore.inMemory())
 }
