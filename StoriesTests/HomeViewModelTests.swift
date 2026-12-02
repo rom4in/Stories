@@ -1,3 +1,4 @@
+import Observation
 import Testing
 @testable import Stories
 
@@ -101,6 +102,37 @@ struct HomeViewModelTests {
             #expect((item?.id ?? -1) % 3 == requestedUserIndex)
             #expect(vm.selectedStoryItem?.id == item?.id)
         }
+    }
+
+    // MARK: Observation
+
+    @Test func loadingNotifiesRailObservers() async {
+        let users = Fixture.users(2)
+        let vm = HomeViewModel(loadStories: LoadStoriesUseCase(execute: { users }))
+        let flag = ObservationFlag()
+        withObservationTracking {
+            _ = vm.items
+        } onChange: {
+            flag.fire()
+        }
+
+        await vm.loadUsers()
+
+        #expect(flag.fired)
+    }
+
+    @Test func openingAndResettingNotifySelectionObservers() async {
+        let vm = await loadedViewModel(userCount: 3)
+
+        let opened = observationFires(tracking: { vm.selectedStoryItem }) {
+            vm.openStory(vm.items[2], viewedStoryIDs: [])
+        }
+        let reset = observationFires(tracking: { vm.heroContent }) {
+            vm.resetSelection()
+        }
+
+        #expect(opened)
+        #expect(reset)
     }
 
     // MARK: Helpers

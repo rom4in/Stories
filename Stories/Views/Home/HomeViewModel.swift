@@ -1,17 +1,18 @@
-import Combine
 import Foundation
+import Observation
 
 @MainActor
-final class HomeViewModel: ObservableObject {
-    @Published private(set) var users: [User] = []
-    @Published private(set) var items: [InfiniteStoryItem] = []
-    @Published private(set) var isLoadingPage = false
-    @Published private(set) var loadingError: String?
-    @Published var selectedStoryItem: InfiniteStoryItem?
-    @Published var heroContent: StoryHeroContent?
+@Observable
+final class HomeViewModel {
+    private(set) var users: [User] = []
+    private(set) var items: [InfiniteStoryItem] = []
+    private(set) var isLoadingPage = false
+    private(set) var loadingError: String?
+    var selectedStoryItem: InfiniteStoryItem?
+    var heroContent: StoryHeroContent?
 
-    private let loadStories: LoadStoriesUseCase
-    private let initialPageCount = 3
+    @ObservationIgnored private let loadStories: LoadStoriesUseCase
+    @ObservationIgnored private let initialPageCount = 3
 
     init(loadStories: LoadStoriesUseCase = .live) {
         self.loadStories = loadStories

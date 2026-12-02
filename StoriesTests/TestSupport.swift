@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 @testable import Stories
 
 /// Deterministic fixtures so tests read as "given these users…" without each one
@@ -34,3 +35,23 @@ nonisolated final class LoadCounter {
 }
 
 enum TestError: Error { case load }
+
+/// Set from `withObservationTracking`'s `@Sendable` `onChange`, which runs synchronously on the
+/// mutating thread (the main actor in these tests), so the unchecked conformance is safe here.
+nonisolated final class ObservationFlag: @unchecked Sendable {
+    private(set) var fired = false
+    func fire() { fired = true }
+}
+
+/// Whether `mutate` notifies an observer that read whatever `read` touches — the same signal
+/// SwiftUI uses to re-render a view whose body made those reads.
+func observationFires<T>(tracking read: () -> T, when mutate: () -> Void) -> Bool {
+    let flag = ObservationFlag()
+    withObservationTracking {
+        _ = read()
+    } onChange: {
+        flag.fire()
+    }
+    mutate()
+    return flag.fired
+}

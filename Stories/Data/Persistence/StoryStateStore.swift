@@ -1,22 +1,24 @@
 import Foundation
+import Observation
 import SwiftData
-import Combine
 
 /// Single source of truth for seen / liked story state.
 ///
 /// It loads the persisted IDs into memory once at launch, serves every read from those
-/// in-memory sets, and writes through to SwiftData. Being the one `ObservableObject` here
-/// lets the home rail observe seen-state changes directly, so the views never touch `@Query`
-/// or the `@Model` records — SwiftData stays confined to this type.
+/// in-memory sets, and writes through to SwiftData. Being `@Observable` lets the home rail
+/// observe seen-state changes directly (any view that reads `viewedStoryIDs`, including through
+/// `hasUnviewedStory(for:)`, re-renders when it changes), so the views never touch `@Query` or
+/// the `@Model` records — SwiftData stays confined to this type.
 @MainActor
-final class StoryStateStore: ObservableObject {
-    @Published private(set) var viewedStoryIDs: Set<String> = []
-    @Published private(set) var likedStoryIDs: Set<String> = []
+@Observable
+final class StoryStateStore {
+    private(set) var viewedStoryIDs: Set<String> = []
+    private(set) var likedStoryIDs: Set<String> = []
 
     // Hold the container, not just the context: a `ModelContext` does not keep its container
     // alive, so storing only the context would leave writes hitting a deallocated store.
-    private let modelContainer: ModelContainer
-    private let modelContext: ModelContext
+    @ObservationIgnored private let modelContainer: ModelContainer
+    @ObservationIgnored private let modelContext: ModelContext
 
     init(modelContainer: ModelContainer) {
         self.modelContainer = modelContainer
@@ -33,18 +35,24 @@ final class StoryStateStore: ObservableObject {
         likedStoryIDs.contains(story.id)
     }
 
+    // Each write checks membership before mutating: an in-place `insert`/`remove` on an
+    // observed property notifies observers even when it changes nothing, which would re-render
+    // the home rail for a story that was already seen (or liked).
+
     func markViewed(_ story: Story) {
-        guard viewedStoryIDs.insert(story.id).inserted else { return }
+        guard !viewedStoryIDs.contains(story.id) else { return }
+        viewedStoryIDs.insert(story.id)
         modelContext.insert(ViewedStoryRecord(storyID: story.id))
         saveChanges()
     }
 
     func setLiked(_ story: Story, liked: Bool) {
+        guard likedStoryIDs.contains(story.id) != liked else { return }
         if liked {
-            guard likedStoryIDs.insert(story.id).inserted else { return }
+            likedStoryIDs.insert(story.id)
             modelContext.insert(LikedStoryRecord(storyID: story.id))
         } else {
-            guard likedStoryIDs.remove(story.id) != nil else { return }
+            likedStoryIDs.remove(story.id)
             if let record = likedRecord(for: story.id) {
                 modelContext.delete(record)
             }

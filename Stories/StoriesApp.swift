@@ -9,12 +9,12 @@ import SwiftUI
 
 @main
 struct StoriesApp: App {
-    @StateObject private var storyState = StoryStateStore.persistent()
+    @State private var storyState = StoryStateStore.persistent()
 
     var body: some Scene {
         WindowGroup {
             HomeView()
-                .environmentObject(storyState)
+                .environment(storyState)
         }
     }
 }
