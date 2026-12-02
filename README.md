@@ -1,5 +1,7 @@
 # Stories
 
+[![Tests](https://github.com/rom4in/Stories/actions/workflows/tests.yml/badge.svg)](https://github.com/rom4in/Stories/actions/workflows/tests.yml)
+
 An Instagram-style Stories feature built with SwiftUI.
 
 ## Features
@@ -52,6 +54,8 @@ xcodebuild -project Stories.xcodeproj -scheme Stories \
 ```
 
 Any iPhone simulator works: if you don't have an iPhone 17, swap in a name from `xcrun simctl list devices available`.
+
+GitHub Actions runs the same suite on every pull request and push to `main` (`.github/workflows/tests.yml`), on an iPhone simulator from the newest iOS runtime installed on the runner.
 
 ## Assumptions & trade-offs
 
