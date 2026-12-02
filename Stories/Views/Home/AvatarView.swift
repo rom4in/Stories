@@ -18,6 +18,11 @@ struct AvatarView: View {
                 .lineLimit(1)
                 .frame(width: 90)
         }
+        // One element per avatar: the name, plus whether the ring means there's something new.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(user.username)
+        .accessibilityValue(isUnseen ? "New story" : "Seen")
+        .accessibilityHint("Opens their story.")
     }
     
     private var avatarImage: some View {

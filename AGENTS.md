@@ -5,10 +5,10 @@ Guidance for coding agents working in this repository. See `README.md` for the f
 ## Stack & architecture
 
 - **SwiftUI + MVVM.** Views are thin and declarative; state and logic live in view models with read-only state and intent methods.
-- **Use the Observation framework (`import Observation`), not Combine's `ObservableObject`.** New observable types are `@MainActor @Observable final class` with plain `private(set) var` state (no `@Published`).
+- **Use the Observation framework (`import Observation`), not Combine's `ObservableObject`.** Observable types are `@MainActor @Observable final class` with plain `private(set) var` state (no `@Published`).
   - Views own a view model with `@State`, receive one as a plain `let`/`var`, use `@Bindable` when they need bindings, and use `@Environment(Type.self)` for shared objects. Don't use `@StateObject`, `@ObservedObject`, or `@EnvironmentObject` in new code.
   - Mark properties that shouldn't trigger view updates (injected dependencies, caches, tasks) with `@ObservationIgnored`.
-  - Some existing types (`HomeViewModel`, `StoryViewModel`, `StoryStateStore`) still use `ObservableObject`. When you substantially change one of them, migrate it to `@Observable` in the same PR, with its tests.
+  - Every existing observable type (`HomeViewModel`, `StoryViewModel`, `StoryStateStore`) already uses `@Observable`; keep new ones the same.
   - No business logic in views. If a view needs to decide something, move it into its view model (or a lower layer) so it can be tested.
   - View models take their dependencies through `init` with live defaults (e.g. `HomeViewModel(loadStories: .live)`, `StoryViewModel(…, store:)`), so tests can inject fakes.
 - **Layers** (keep dependencies pointing inward):
@@ -34,5 +34,7 @@ Guidance for coding agents working in this repository. See `README.md` for the f
 
 ```sh
 xcodebuild -project Stories.xcodeproj -scheme Stories \
-  -destination 'platform=iOS Simulator,name=iPhone 16' test
+  -destination 'platform=iOS Simulator,name=iPhone 17' test
 ```
+
+If that simulator isn't installed, use any iPhone from `xcrun simctl list devices available`.

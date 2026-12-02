@@ -23,7 +23,7 @@ extension User {
         avatarID: Int,
         storyIDs: [Int]
     ) -> User {
-        let referenceDate = Date(timeIntervalSince1970: 1_780_000_000)
+        let referenceDate = Date(timeIntervalSince1970: 1_796_115_600) // 1 Dec 2026, 09:00 UTC, like the server data
         return User(
             id: "preview-\(username)",
             username: username,

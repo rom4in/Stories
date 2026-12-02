@@ -56,6 +56,9 @@ struct HomeView: View {
         .task {
             await viewModel.loadUsers()
         }
+        .task {
+            await viewModel.observeConnectivity()
+        }
     }
 
     private func homeContent(viewedStoryIDs: Set<String>) -> some View {
@@ -66,20 +69,30 @@ struct HomeView: View {
                     postsView
                 }
                 .toolbar {
+                    // Decorative placeholders, not buttons, so VoiceOver skips them.
                     ToolbarItem(placement: .topBarTrailing) {
                         Image(systemName: "paperplane.fill")
+                            .accessibilityHidden(true)
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Image(systemName: "bell.fill")
+                            .accessibilityHidden(true)
                     }
                     ToolbarItem(placement: .principal) {
                         Image(.appLogo)
                             .resizable()
                             .scaledToFit()
                             .frame(height: 28)
+                            .accessibilityLabel("Stories")
+                            .accessibilityAddTraits(.isHeader)
                     }
                 }
                 .navigationBarTitleDisplayMode(.inline)
+            }
+            // Pull to refresh retries a failed load, so the feed can recover once the connection
+            // is back. Once stories are loaded `retry()` does nothing and the spinner just ends.
+            .refreshable {
+                await viewModel.retry()
             }
         }
     }
@@ -323,6 +336,8 @@ struct HomeView: View {
                 PostPlaceHolder()
             }
         }
+        // Grey skeleton posts with no content; nothing for VoiceOver to read.
+        .accessibilityHidden(true)
     }
 }
 

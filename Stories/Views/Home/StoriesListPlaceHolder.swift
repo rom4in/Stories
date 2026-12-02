@@ -15,6 +15,8 @@ struct StoriesListPlaceHolder: View {
         .frame(height: 120)
         .foregroundStyle(.backgroundSecondary)
         .shimmer()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading stories")
     }
 
     private var avatarItem: some View {

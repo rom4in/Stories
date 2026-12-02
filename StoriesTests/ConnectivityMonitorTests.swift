@@ -2,8 +2,8 @@ import Network
 import Testing
 @testable import Stories
 
-/// Which network path states let a load go ahead, plus the stub later view-model tests use
-/// to simulate being offline.
+/// Which network path states let a load go ahead, that the live monitor answers and streams
+/// without hanging, plus the stub later view-model tests use to simulate connectivity changes.
 struct ConnectivityMonitorTests {
 
     @Test func satisfiedPathIsConnected() {
@@ -30,8 +30,34 @@ struct ConnectivityMonitorTests {
         _ = await monitor.isConnected()
     }
 
+    /// The stream reports the current path straight away, and breaking out of the loop ends
+    /// it (and cancels the underlying `NWPathMonitor`) instead of hanging.
+    @Test(.timeLimit(.minutes(1)))
+    func liveMonitorStreamsTheCurrentPath() async {
+        let monitor: some ConnectivityMonitor = .live
+        var received = 0
+        for await _ in monitor.connectivityUpdates() {
+            received += 1
+            break
+        }
+        #expect(received == 1)
+    }
+
     @Test(arguments: [true, false])
     func stubReportsWhatItWasGiven(connected: Bool) async {
         #expect(await StubConnectivityMonitor(connected: connected).isConnected() == connected)
+    }
+
+    @Test func stubSendUpdatesAnswerAndStream() async {
+        let stub = StubConnectivityMonitor(connected: false)
+        stub.send(true)
+        stub.finishUpdates()
+
+        var updates: [Bool] = []
+        for await update in stub.connectivityUpdates() { updates.append(update) }
+
+        #expect(updates == [true])
+        #expect(await stub.isConnected())
+        #expect(stub.updatesTerminated)
     }
 }

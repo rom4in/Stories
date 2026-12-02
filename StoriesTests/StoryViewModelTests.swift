@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import Testing
 @testable import Stories
@@ -180,6 +181,80 @@ struct StoryViewModelTests {
 
         #expect(vm.viewedStoryIDs.contains("user-1-story-1"))
         #expect(store.viewedStoryIDs.contains("user-1-story-1"))
+    }
+
+    // MARK: Seen only once the image is on screen
+
+    /// Reproduces a bug where showing a story marked it seen straight away, before its image
+    /// (or anything but a placeholder) was on screen.
+    @Test func storyIsNotSeenUntilItsImageLoads() {
+        let store = StoryStateStore.inMemory()
+        let vm = StoryViewModel(users: Fixture.users(1), initialUserIndex: 0, store: store)
+
+        vm.markCurrentStoryViewedIfImageLoaded()
+
+        #expect(vm.viewedStoryIDs.isEmpty)
+        #expect(store.viewedStoryIDs.isEmpty)
+
+        vm.markStoryImageLoaded(vm.currentStory.id)
+
+        #expect(vm.viewedStoryIDs == ["user-1-story-1"])
+        #expect(store.viewedStoryIDs == ["user-1-story-1"])
+    }
+
+    /// Offline, every image fails, the gate releases and the viewer runs on. None of those
+    /// placeholders should count as seen.
+    @Test func storiesWhoseImagesFailAreNotSeen() {
+        let store = StoryStateStore.inMemory()
+        let vm = StoryViewModel(users: Fixture.users(1, storiesEach: 2), initialUserIndex: 0, store: store)
+
+        vm.markCurrentStoryViewedIfImageLoaded()
+        vm.markStoryImageFailed(vm.currentStory.id)
+        #expect(vm.showNextStory() == false)
+        vm.markCurrentStoryViewedIfImageLoaded()
+        vm.markStoryImageFailed(vm.currentStory.id)
+
+        #expect(vm.currentStoryIndex == 1)
+        #expect(vm.viewedStoryIDs.isEmpty)
+        #expect(store.viewedStoryIDs.isEmpty)
+    }
+
+    /// An image that loaded before its story became current (a neighbouring face, or the same
+    /// URL shown earlier) won't report loading again, so becoming current must mark it seen.
+    @Test func storyLoadedAheadOfTimeIsSeenWhenItBecomesCurrent() {
+        let store = StoryStateStore.inMemory()
+        let vm = StoryViewModel(users: Fixture.users(1, storiesEach: 2), initialUserIndex: 0, store: store)
+
+        vm.markStoryImageLoaded("user-1-story-2")
+        #expect(vm.viewedStoryIDs.isEmpty) // not on screen yet
+
+        #expect(vm.showNextStory() == false)
+        vm.markCurrentStoryViewedIfImageLoaded()
+
+        #expect(vm.viewedStoryIDs == ["user-1-story-2"])
+        #expect(store.viewedStoryIDs == ["user-1-story-2"])
+    }
+
+    // MARK: Accessibility
+
+    @Test func accessibilityLabelNamesUserPositionAndAge() {
+        let vm = StoryViewModel(users: Fixture.users(1, storiesEach: 3), initialUserIndex: 0)
+        let now = Fixture.story("any").createdAt.addingTimeInterval(5 * 3600)
+        let posted = RelativeDateTimeFormatter().localizedString(
+            for: vm.currentStory.createdAt,
+            relativeTo: now
+        )
+
+        #expect(vm.currentStoryAccessibilityLabel(relativeTo: now) == "user-1, story 1 of 3, \(posted)")
+
+        #expect(vm.showNextStory() == false)
+        #expect(vm.currentStoryAccessibilityLabel(relativeTo: now) == "user-1, story 2 of 3, \(posted)")
+    }
+
+    @Test func accessibilityLabelIsEmptyWithoutStories() {
+        let vm = StoryViewModel(users: [Fixture.user("user-1", storyCount: 0)], initialUserIndex: 0)
+
+        #expect(vm.currentStoryAccessibilityLabel() == "")
     }
 
     // MARK: Snapshot on open

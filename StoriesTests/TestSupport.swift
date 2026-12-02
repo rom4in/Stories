@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 @testable import Stories
 
 /// Deterministic fixtures so tests read as "given these users…" without each one
@@ -36,11 +37,44 @@ nonisolated final class LoadCounter {
 
 enum TestError: Error { case load }
 
-/// A `ConnectivityMonitor` with a fixed answer, so tests can simulate being offline
-/// without touching the real network state.
-nonisolated struct StubConnectivityMonitor: ConnectivityMonitor {
-    var connected: Bool
-    func isConnected() async -> Bool { connected }
+/// A `ConnectivityMonitor` the test controls, so it can simulate being offline and coming
+/// back online without touching the real network state.
+///
+/// `isConnected()` answers the current value. `connectivityUpdates()` returns one stream,
+/// created up front, so values sent before anything iterates it are buffered rather than lost.
+/// Call `finishUpdates()` after the last `send(_:)` to let the consumer's loop end, which
+/// makes "wait until it has handled every update" deterministic.
+nonisolated final class StubConnectivityMonitor: ConnectivityMonitor {
+    private let connected: OSAllocatedUnfairLock<Bool>
+    private let terminated = OSAllocatedUnfairLock(initialState: false)
+    private let updates: AsyncStream<Bool>
+    private let continuation: AsyncStream<Bool>.Continuation
+
+    init(connected: Bool) {
+        self.connected = OSAllocatedUnfairLock(initialState: connected)
+        (updates, continuation) = AsyncStream.makeStream(of: Bool.self)
+        continuation.onTermination = { [terminated] _ in
+            terminated.withLock { $0 = true }
+        }
+    }
+
+    /// Whether the updates stream has ended, either through `finishUpdates()` or because the
+    /// consumer stopped (its task was cancelled).
+    var updatesTerminated: Bool { terminated.withLock { $0 } }
+
+    func isConnected() async -> Bool { connected.withLock { $0 } }
+
+    func connectivityUpdates() -> AsyncStream<Bool> { updates }
+
+    /// Changes what `isConnected()` answers and reports it on the updates stream.
+    func send(_ isConnected: Bool) {
+        connected.withLock { $0 = isConnected }
+        continuation.yield(isConnected)
+    }
+
+    func finishUpdates() {
+        continuation.finish()
+    }
 }
 
 /// An `HTTPClient` that answers from a closure, for testing callers without a `URLSession`.

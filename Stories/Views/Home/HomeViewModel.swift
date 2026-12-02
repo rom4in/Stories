@@ -45,6 +45,26 @@ final class HomeViewModel {
         await load()
     }
 
+    /// Retries a failed load when the network comes back, so launching offline recovers by
+    /// itself once the connection returns. Only connection failures (offline, timeout) are
+    /// retried, and only when the path changes to connected, not on every update that repeats
+    /// it, so a connected path that still can't reach the server doesn't retry in a loop.
+    /// Runs until the calling task is cancelled; call it from the view's `.task`.
+    func observeConnectivity() async {
+        var wasConnected: Bool?
+        for await isConnected in connectivity.connectivityUpdates() {
+            let becameConnected = isConnected && wasConnected != true
+            wasConnected = isConnected
+            guard becameConnected, shouldRetryOnReconnect else { continue }
+            await retry()
+        }
+    }
+
+    private var shouldRetryOnReconnect: Bool {
+        guard case .failed(let error) = loadState else { return false }
+        return error.isRecoverableByReconnecting
+    }
+
     /// Checks connectivity first so being offline fails at once instead of waiting for the
     /// request to time out. A cancelled load (the view went away) goes back to `idle` rather
     /// than showing an error, so the next `loadUsers()` starts over.

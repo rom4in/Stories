@@ -56,6 +56,20 @@ nonisolated enum StoryLoadError: LocalizedError, Equatable, Sendable {
         }
     }
 
+    /// Whether the network coming back is a good reason to try again without the user asking.
+    ///
+    /// Offline and timeout failures are about the connection, so a new network path may fix
+    /// them. Server, decoding and unknown failures won't change because the network did, so
+    /// retrying them automatically would only repeat the same error.
+    var isRecoverableByReconnecting: Bool {
+        switch self {
+        case .offline, .timeout:
+            true
+        case .server, .decoding, .unknown:
+            false
+        }
+    }
+
     /// Short, user-facing explanation of what went wrong.
     var message: String {
         switch self {
