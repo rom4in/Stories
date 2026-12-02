@@ -34,7 +34,7 @@ The app fetches `v1/stories.json` from the public [`rom4in/stories-api`](https:/
 A `StoriesTests` target (Swift Testing) covers the logic with no network — SwiftData appears only as a fast in-memory store:
 
 - `InfiniteStoryItemsTests` — pagination and wrap-around math.
-- `StoryViewModelTests` — initial position, progress-timer gating (image-ready / failed / paused), navigation, and like/seen state written through to the store.
+- `StoryViewModelTests` — initial position, progress-timer gating (image-ready / failed / paused), navigation, like/seen state written through to the store, and that a story only counts as seen once its image has loaded (never for a failed image).
 - `StoryStateStoreTests` — real SwiftData round-trips against an in-memory container (state survives a reload, idempotent writes, ring logic).
 - `HomeViewModelTests` — the load state (success, errors mapped to `StoryLoadError`, offline without a request, retry, overlapping and cancelled loads), pagination thresholds, and rail↔viewer alignment.
 - `StoryLoadErrorTests` / `StoryLoadErrorDisplayTests` — how thrown errors map onto `StoryLoadError`, the message each case shows, and the icon the error state uses (offline looks different, and every symbol exists).

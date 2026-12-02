@@ -140,6 +140,16 @@ final class StoryViewModel {
         store.markViewed(currentStory)
     }
 
+    /// Call whenever the on-screen story changes. A story counts as seen only once its image is
+    /// on screen, so this marks it viewed only if that image has already loaded — for example on
+    /// a neighbouring cube face, whose image view won't report loading again once it becomes the
+    /// active one. Otherwise `markStoryImageLoaded(_:)` marks it when the image arrives. A story
+    /// whose image failed is never marked viewed: the user only saw a placeholder.
+    func markCurrentStoryViewedIfImageLoaded() {
+        guard hasStories, loadedStoryIDs.contains(currentStory.id) else { return }
+        markCurrentStoryViewed()
+    }
+
     /// A story's image finished loading (from cache or network). Warms the loading-placeholder
     /// and progress-timer gates, and—when it's the story on screen—marks it viewed now that the
     /// user is actually seeing it rather than a spinner.

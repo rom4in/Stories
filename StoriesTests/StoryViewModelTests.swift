@@ -182,6 +182,58 @@ struct StoryViewModelTests {
         #expect(store.viewedStoryIDs.contains("user-1-story-1"))
     }
 
+    // MARK: Seen only once the image is on screen
+
+    /// Reproduces a bug where showing a story marked it seen straight away, before its image
+    /// (or anything but a placeholder) was on screen.
+    @Test func storyIsNotSeenUntilItsImageLoads() {
+        let store = StoryStateStore.inMemory()
+        let vm = StoryViewModel(users: Fixture.users(1), initialUserIndex: 0, store: store)
+
+        vm.markCurrentStoryViewedIfImageLoaded()
+
+        #expect(vm.viewedStoryIDs.isEmpty)
+        #expect(store.viewedStoryIDs.isEmpty)
+
+        vm.markStoryImageLoaded(vm.currentStory.id)
+
+        #expect(vm.viewedStoryIDs == ["user-1-story-1"])
+        #expect(store.viewedStoryIDs == ["user-1-story-1"])
+    }
+
+    /// Offline, every image fails, the gate releases and the viewer runs on. None of those
+    /// placeholders should count as seen.
+    @Test func storiesWhoseImagesFailAreNotSeen() {
+        let store = StoryStateStore.inMemory()
+        let vm = StoryViewModel(users: Fixture.users(1, storiesEach: 2), initialUserIndex: 0, store: store)
+
+        vm.markCurrentStoryViewedIfImageLoaded()
+        vm.markStoryImageFailed(vm.currentStory.id)
+        #expect(vm.showNextStory() == false)
+        vm.markCurrentStoryViewedIfImageLoaded()
+        vm.markStoryImageFailed(vm.currentStory.id)
+
+        #expect(vm.currentStoryIndex == 1)
+        #expect(vm.viewedStoryIDs.isEmpty)
+        #expect(store.viewedStoryIDs.isEmpty)
+    }
+
+    /// An image that loaded before its story became current (a neighbouring face, or the same
+    /// URL shown earlier) won't report loading again, so becoming current must mark it seen.
+    @Test func storyLoadedAheadOfTimeIsSeenWhenItBecomesCurrent() {
+        let store = StoryStateStore.inMemory()
+        let vm = StoryViewModel(users: Fixture.users(1, storiesEach: 2), initialUserIndex: 0, store: store)
+
+        vm.markStoryImageLoaded("user-1-story-2")
+        #expect(vm.viewedStoryIDs.isEmpty) // not on screen yet
+
+        #expect(vm.showNextStory() == false)
+        vm.markCurrentStoryViewedIfImageLoaded()
+
+        #expect(vm.viewedStoryIDs == ["user-1-story-2"])
+        #expect(store.viewedStoryIDs == ["user-1-story-2"])
+    }
+
     // MARK: Snapshot on open
 
     /// The viewer copies seen/liked state when it opens, so writes that reach the store from

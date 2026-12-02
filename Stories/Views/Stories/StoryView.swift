@@ -98,7 +98,7 @@ struct StoryView: View {
         .navigationBarBackButtonHidden()
         .toolbar(.hidden, for: .navigationBar)
         .task(id: viewModel.currentStory.id) {
-            viewModel.markCurrentStoryViewed()
+            viewModel.markCurrentStoryViewedIfImageLoaded()
             onHeroContentChange(
                 StoryHeroContent(
                     avatarImageURL: viewModel.currentUser.avatarImageURL,
