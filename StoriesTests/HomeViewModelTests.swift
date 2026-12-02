@@ -176,6 +176,156 @@ struct HomeViewModelTests {
         #expect(vm.loadState == .loaded)
     }
 
+    // MARK: Reconnecting
+
+    /// Launching in airplane mode and turning it off recovers the feed without the user
+    /// tapping Retry.
+    @Test func offlineFailureLoadsOnceTheConnectionReturns() async {
+        let counter = LoadCounter()
+        let users = Fixture.users(2)
+        let connectivity = StubConnectivityMonitor(connected: false)
+        let vm = makeViewModel(connectivity: connectivity) {
+            counter.record()
+            return users
+        }
+        await vm.loadUsers()
+        #expect(vm.loadState == .failed(.offline))
+
+        connectivity.send(false)
+        connectivity.send(true)
+        connectivity.finishUpdates()
+        await vm.observeConnectivity()
+
+        #expect(vm.loadState == .loaded)
+        #expect(vm.users.count == 2)
+        #expect(counter.calls == 1)
+    }
+
+    @Test func timeoutLoadsOnceTheConnectionReturns() async {
+        let counter = LoadCounter()
+        let users = Fixture.users(2)
+        let connectivity = StubConnectivityMonitor(connected: true)
+        let vm = makeViewModel(connectivity: connectivity) {
+            counter.record()
+            if counter.calls == 1 { throw StoryLoadError.timeout }
+            return users
+        }
+        await vm.loadUsers()
+        #expect(vm.loadState == .failed(.timeout))
+
+        connectivity.send(false)
+        connectivity.send(true)
+        connectivity.finishUpdates()
+        await vm.observeConnectivity()
+
+        #expect(vm.loadState == .loaded)
+        #expect(counter.calls == 2)
+    }
+
+    /// The live stream reports the current state as soon as it starts, so being connected
+    /// already must not reload stories that are on screen.
+    @Test func reconnectingWhileLoadedDoesNotReload() async {
+        let counter = LoadCounter()
+        let users = Fixture.users(2)
+        let connectivity = StubConnectivityMonitor(connected: true)
+        let vm = makeViewModel(connectivity: connectivity) {
+            counter.record()
+            return users
+        }
+        await vm.loadUsers()
+
+        connectivity.send(true)
+        connectivity.send(false)
+        connectivity.send(true)
+        connectivity.finishUpdates()
+        await vm.observeConnectivity()
+
+        #expect(vm.loadState == .loaded)
+        #expect(counter.calls == 1)
+    }
+
+    /// A server or decoding error won't change because the network did, so it waits for the
+    /// user to retry.
+    @Test(arguments: [StoryLoadError.server(statusCode: 500), .decoding, .unknown])
+    func nonConnectionFailureIsNotRetriedOnReconnect(error: StoryLoadError) async {
+        let counter = LoadCounter()
+        let connectivity = StubConnectivityMonitor(connected: true)
+        let vm = makeViewModel(connectivity: connectivity) {
+            counter.record()
+            throw error
+        }
+        await vm.loadUsers()
+
+        connectivity.send(false)
+        connectivity.send(true)
+        connectivity.finishUpdates()
+        await vm.observeConnectivity()
+
+        #expect(vm.loadState == .failed(error))
+        #expect(counter.calls == 1)
+    }
+
+    /// A connected path that still can't reach the server (e.g. a captive portal) fails as
+    /// `.offline`. Updates that repeat "connected" must not turn that into a retry loop; only
+    /// a change back to connected retries.
+    @Test func repeatedConnectedUpdatesRetryOncePerReconnect() async {
+        let counter = LoadCounter()
+        let connectivity = StubConnectivityMonitor(connected: true)
+        let vm = makeViewModel(connectivity: connectivity) {
+            counter.record()
+            throw URLError(.cannotFindHost)
+        }
+        await vm.loadUsers()
+        #expect(vm.loadState == .failed(.offline))
+
+        connectivity.send(false)
+        connectivity.send(true)
+        connectivity.send(true)
+        connectivity.send(true)
+        connectivity.finishUpdates()
+        await vm.observeConnectivity()
+
+        #expect(counter.calls == 2)
+        #expect(vm.loadState == .failed(.offline))
+    }
+
+    @Test func goingOfflineDoesNotRetry() async {
+        let counter = LoadCounter()
+        let connectivity = StubConnectivityMonitor(connected: false)
+        let vm = makeViewModel(connectivity: connectivity) {
+            counter.record()
+            return Fixture.users(2)
+        }
+        await vm.loadUsers()
+
+        connectivity.send(false)
+        connectivity.send(false)
+        connectivity.finishUpdates()
+        await vm.observeConnectivity()
+
+        #expect(vm.loadState == .failed(.offline))
+        #expect(counter.calls == 0)
+    }
+
+    /// The view's `.task` is cancelled when the view goes away; observing must end then and
+    /// stop the monitor instead of running forever.
+    @Test(.timeLimit(.minutes(1)))
+    func cancellingObservationEndsItAndStopsTheMonitor() async {
+        let connectivity = StubConnectivityMonitor(connected: false)
+        let vm = makeViewModel(connectivity: connectivity) { Fixture.users(2) }
+        await vm.loadUsers()
+
+        let observation = Task { await vm.observeConnectivity() }
+        observation.cancel()
+        await observation.value
+
+        #expect(connectivity.updatesTerminated)
+        // Reconnecting after observation ended doesn't retry.
+        connectivity.send(true)
+        await Task.yield()
+        #expect(vm.loadState == .failed(.offline))
+    }
+
     // MARK: Pagination
 
     @Test func appendPageGrowsListNearTheEnd() async {
@@ -289,9 +439,16 @@ struct HomeViewModelTests {
         connected: Bool = true,
         execute: @escaping () async throws -> [User]
     ) -> HomeViewModel {
+        makeViewModel(connectivity: StubConnectivityMonitor(connected: connected), execute: execute)
+    }
+
+    private func makeViewModel(
+        connectivity: StubConnectivityMonitor,
+        execute: @escaping () async throws -> [User]
+    ) -> HomeViewModel {
         HomeViewModel(
             loadStories: LoadStoriesUseCase(execute: execute),
-            connectivity: StubConnectivityMonitor(connected: connected)
+            connectivity: connectivity
         )
     }
 

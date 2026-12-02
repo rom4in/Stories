@@ -105,4 +105,16 @@ struct StoryLoadErrorTests {
         #expect(!error.message.isEmpty)
         #expect(error.localizedDescription == error.message)
     }
+
+    // MARK: Reconnecting
+
+    @Test(arguments: [StoryLoadError.offline, .timeout])
+    func connectionFailuresAreRecoverableByReconnecting(error: StoryLoadError) {
+        #expect(error.isRecoverableByReconnecting)
+    }
+
+    @Test(arguments: [StoryLoadError.server(statusCode: 500), .server(statusCode: 0), .decoding, .unknown])
+    func otherFailuresAreNotRecoverableByReconnecting(error: StoryLoadError) {
+        #expect(!error.isRecoverableByReconnecting)
+    }
 }

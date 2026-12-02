@@ -4,8 +4,10 @@ import os
 
 /// `ConnectivityMonitor` backed by `NWPathMonitor`.
 ///
-/// Each check starts a short-lived monitor, takes the first path it reports and cancels it.
-/// That first update arrives almost immediately, and nothing keeps running between loads.
+/// `isConnected()` starts a short-lived monitor, takes the first path it reports and cancels
+/// it; that first update arrives almost immediately. `connectivityUpdates()` keeps a monitor
+/// running for as long as the stream is consumed. `NWPathMonitor` is push-based, so it costs
+/// nothing between changes and needs no polling.
 nonisolated struct NetworkConnectivityMonitor: ConnectivityMonitor {
     private static let queue = DispatchQueue(label: "Stories.NetworkConnectivityMonitor")
 
@@ -23,6 +25,24 @@ nonisolated struct NetworkConnectivityMonitor: ConnectivityMonitor {
                 guard isFirst else { return }
                 monitor.cancel()
                 continuation.resume(returning: Self.isConnected(path.status))
+            }
+            monitor.start(queue: Self.queue)
+        }
+    }
+
+    func connectivityUpdates() -> AsyncStream<Bool> {
+        // Only the latest state matters: if the consumer is busy (e.g. retrying), older
+        // updates it hasn't read yet are stale.
+        AsyncStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
+            let monitor = NWPathMonitor()
+            monitor.pathUpdateHandler = { path in
+                continuation.yield(Self.isConnected(path.status))
+            }
+            // Runs once when the consumer's task is cancelled or it stops iterating, so the
+            // monitor never outlives its stream. AsyncStream drops this closure after calling
+            // it, which also breaks the monitor → handler → continuation → monitor cycle.
+            continuation.onTermination = { _ in
+                monitor.cancel()
             }
             monitor.start(queue: Self.queue)
         }

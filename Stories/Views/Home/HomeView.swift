@@ -56,6 +56,9 @@ struct HomeView: View {
         .task {
             await viewModel.loadUsers()
         }
+        .task {
+            await viewModel.observeConnectivity()
+        }
     }
 
     private func homeContent(viewedStoryIDs: Set<String>) -> some View {
