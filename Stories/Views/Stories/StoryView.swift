@@ -148,11 +148,7 @@ struct StoryView: View {
                         progress: viewModel.displayProgress(forUserAt: index),
                         chromeOpacity: viewModel.isPaused ? 0 : 1,
                         onTapBack: { viewModel.showPreviousStory() },
-                        onTapForward: {
-                            if viewModel.showNextStory() {
-                                onClose()
-                            }
-                        },
+                        onTapForward: { showNextStoryOrClose() },
                         onDoubleTapLike: { location in likeWithHeartPop(at: location) },
                         onClose: { onClose() },
                         onImageLoaded: { id in viewModel.markStoryImageLoaded(id) },
@@ -169,11 +165,40 @@ struct StoryView: View {
                         .transition(.scale(scale: 0.55).combined(with: .opacity))
                         .position(heartPopLocation ?? CGPoint(x: width / 2, y: geo.size.height / 2))
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
             .frame(width: width, height: geo.size.height)
             .contentShape(.rect)
             .simultaneousGesture(unifiedDragGesture(width: width))
+            // VoiceOver can't use the tap zones or swipes, so the pager is one element that
+            // reads the story and offers the same moves: swipe up/down (adjustable) to change
+            // story, double-tap to advance, and a two-finger scrub (escape) to close.
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(viewModel.currentStoryAccessibilityLabel())
+            .accessibilityAddTraits(.isImage)
+            .accessibilityHint("Swipe up or down to change story.")
+            .accessibilityAction { showNextStoryOrClose() }
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: showNextStoryOrClose()
+                case .decrement: viewModel.showPreviousStory()
+                @unknown default: break
+                }
+            }
+            .accessibilityAction(named: "Like") {
+                if viewModel.like() {
+                    playLikeFeedback()
+                }
+            }
+            .accessibilityAction(named: "Close", onClose)
+            .accessibilityAction(.escape, onClose)
+        }
+    }
+
+    private func showNextStoryOrClose() {
+        if viewModel.showNextStory() {
+            onClose()
         }
     }
 
@@ -314,12 +339,15 @@ struct StoryView: View {
                     .symbolEffect(.bounce, options: .speed(2.6), value: likeButtonAnimationID)
                     .foregroundStyle(viewModel.isCurrentStoryLiked ? .red : .textPrimary)
             }
+            .accessibilityLabel("Like")
+            .accessibilityAddTraits(viewModel.isCurrentStoryLiked ? .isSelected : [])
 
             Button {
                 // Sharing is a visual placeholder for the assignment UI.
             } label: {
                 Image(systemName: "paperplane")
             }
+            .accessibilityLabel("Share")
         }
         .frame(height: Self.messageBarHeight)
         .foregroundStyle(.textPrimary)

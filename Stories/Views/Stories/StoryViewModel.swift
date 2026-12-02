@@ -96,6 +96,14 @@ final class StoryViewModel {
         likedStoryIDs.contains(currentStory.id)
     }
 
+    /// What VoiceOver reads for the story on screen: who posted it, where it sits in their run
+    /// and how long ago it was posted, e.g. "maya, story 2 of 3, 5 hours ago".
+    func currentStoryAccessibilityLabel(relativeTo now: Date = .now) -> String {
+        guard hasStories else { return "" }
+        let posted = RelativeDateTimeFormatter().localizedString(for: currentStory.createdAt, relativeTo: now)
+        return "\(currentUser.username), story \(currentStoryIndex + 1) of \(currentUser.stories.count), \(posted)"
+    }
+
     /// Story to render for any page in the pager: the live story for the active user,
     /// otherwise that user's first unviewed story so neighbouring cube faces look correct.
     func displayStoryIndex(forUserAt index: Int) -> Int {

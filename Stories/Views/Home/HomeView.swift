@@ -69,17 +69,22 @@ struct HomeView: View {
                     postsView
                 }
                 .toolbar {
+                    // Decorative placeholders, not buttons, so VoiceOver skips them.
                     ToolbarItem(placement: .topBarTrailing) {
                         Image(systemName: "paperplane.fill")
+                            .accessibilityHidden(true)
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         Image(systemName: "bell.fill")
+                            .accessibilityHidden(true)
                     }
                     ToolbarItem(placement: .principal) {
                         Image(.appLogo)
                             .resizable()
                             .scaledToFit()
                             .frame(height: 28)
+                            .accessibilityLabel("Stories")
+                            .accessibilityAddTraits(.isHeader)
                     }
                 }
                 .navigationBarTitleDisplayMode(.inline)
@@ -331,6 +336,8 @@ struct HomeView: View {
                 PostPlaceHolder()
             }
         }
+        // Grey skeleton posts with no content; nothing for VoiceOver to read.
+        .accessibilityHidden(true)
     }
 }
 

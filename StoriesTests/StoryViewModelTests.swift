@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import Testing
 @testable import Stories
@@ -232,6 +233,28 @@ struct StoryViewModelTests {
 
         #expect(vm.viewedStoryIDs == ["user-1-story-2"])
         #expect(store.viewedStoryIDs == ["user-1-story-2"])
+    }
+
+    // MARK: Accessibility
+
+    @Test func accessibilityLabelNamesUserPositionAndAge() {
+        let vm = StoryViewModel(users: Fixture.users(1, storiesEach: 3), initialUserIndex: 0)
+        let now = Fixture.story("any").createdAt.addingTimeInterval(5 * 3600)
+        let posted = RelativeDateTimeFormatter().localizedString(
+            for: vm.currentStory.createdAt,
+            relativeTo: now
+        )
+
+        #expect(vm.currentStoryAccessibilityLabel(relativeTo: now) == "user-1, story 1 of 3, \(posted)")
+
+        #expect(vm.showNextStory() == false)
+        #expect(vm.currentStoryAccessibilityLabel(relativeTo: now) == "user-1, story 2 of 3, \(posted)")
+    }
+
+    @Test func accessibilityLabelIsEmptyWithoutStories() {
+        let vm = StoryViewModel(users: [Fixture.user("user-1", storyCount: 0)], initialUserIndex: 0)
+
+        #expect(vm.currentStoryAccessibilityLabel() == "")
     }
 
     // MARK: Snapshot on open

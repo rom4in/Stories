@@ -13,10 +13,14 @@ import SwiftUI
 ///
 /// Faces meet at a tall seam in the centre of the screen (convex cube): the page on the left
 /// pivots on its trailing (right) edge, the page on the right pivots on its leading (left) edge.
+///
+/// With Reduce Motion on, pages slide flat instead of folding.
 struct CubePage: ViewModifier, Animatable {
 
     var offset: Double
     let width: CGFloat
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var animatableData: Double {
         get { offset }
@@ -24,7 +28,7 @@ struct CubePage: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        let clamped = min(max(offset, -1), 1)
+        let clamped = reduceMotion ? 0 : min(max(offset, -1), 1)
 
         return content
             .rotation3DEffect(

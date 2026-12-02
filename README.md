@@ -9,6 +9,7 @@ An Instagram-style Stories feature built with SwiftUI.
 - **Gestures** — tap to advance / go back, hold to pause, double-tap to like, swipe horizontally between users, swipe down to dismiss.
 - **Like & seen state** — like/unlike a story, and a story is marked seen once its image is actually on screen. Both **persist across app sessions**.
 - **Load & error states** — the rail shimmers while stories load. If loading fails, it shows what went wrong (offline, timeout, server or unreadable data) with its own icon and a **Retry** button; pulling the feed down retries too. An offline or timed-out load also retries by itself as soon as the network comes back, so turning airplane mode off recovers the feed without a tap.
+- **Accessibility** — VoiceOver reads each avatar's name and whether it has a new story. In the viewer it reads who posted the story, its position and age; swipe up or down to change story, use the Like and Close actions, or scrub to dismiss. With Reduce Motion on, the cube fold becomes a flat slide.
 
 ## Architecture
 
@@ -34,7 +35,7 @@ The app fetches `v1/stories.json` from the public [`rom4in/stories-api`](https:/
 A `StoriesTests` target (Swift Testing) covers the logic with no network — SwiftData appears only as a fast in-memory store:
 
 - `InfiniteStoryItemsTests` — pagination and wrap-around math.
-- `StoryViewModelTests` — initial position, progress-timer gating (image-ready / failed / paused), navigation, like/seen state written through to the store, and that a story only counts as seen once its image has loaded (never for a failed image).
+- `StoryViewModelTests` — initial position, progress-timer gating (image-ready / failed / paused), navigation, like/seen state written through to the store, that a story only counts as seen once its image has loaded (never for a failed image), and the story's VoiceOver label.
 - `StoryStateStoreTests` — real SwiftData round-trips against an in-memory container (state survives a reload, idempotent writes, ring logic).
 - `HomeViewModelTests` — the load state (success, errors mapped to `StoryLoadError`, offline without a request, retry, overlapping and cancelled loads, retrying on reconnect only for connection failures and only on a change back to connected), pagination thresholds, and rail↔viewer alignment.
 - `StoryLoadErrorTests` / `StoryLoadErrorDisplayTests` — how thrown errors map onto `StoryLoadError`, the message each case shows, which cases are worth retrying when the network returns, and the icon the error state uses (offline looks different, and every symbol exists).
