@@ -1,4 +1,4 @@
-import Combine
+import Combine // `Timer.publish(...).autoconnect()` for the progress timer
 import SwiftUI
 import Kingfisher
 import UIKit
@@ -10,7 +10,7 @@ struct StoryView: View {
     /// whole screen.
     static let messageBarHeight: CGFloat = 90
 
-    @StateObject private var viewModel: StoryViewModel
+    @State private var viewModel: StoryViewModel
     @State private var isShowingHeartPop = false
     @State private var heartPopID = 0
     @State private var heartPopLocation: CGPoint?
@@ -65,8 +65,10 @@ struct StoryView: View {
         self.onCurrentUserIndexChange = onCurrentUserIndexChange
         self.storySize = storySize
         self.onClose = onClose
-        _viewModel = StateObject(
-            wrappedValue: StoryViewModel(
+        // `@State` keeps the first instance for this view's lifetime and ignores the ones built on
+        // later re-inits, so the viewer keeps the seen/liked snapshot taken when it opened.
+        _viewModel = State(
+            initialValue: StoryViewModel(
                 users: users,
                 initialUserIndex: initialUserIndex,
                 store: store

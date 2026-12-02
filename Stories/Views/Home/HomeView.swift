@@ -3,8 +3,8 @@ import Kingfisher
 
 struct HomeView: View {
 
-    @EnvironmentObject private var store: StoryStateStore
-    @StateObject private var viewModel = HomeViewModel()
+    @Environment(StoryStateStore.self) private var store
+    @State private var viewModel = HomeViewModel()
 
     // Hero transition state.
     @State private var avatarFrames: [Int: CGRect] = [:]
@@ -16,6 +16,8 @@ struct HomeView: View {
     @State private var isDismissing = false           // a dismiss drag / close is in flight
 
     var body: some View {
+        // Reading the set here registers the body with Observation, so the rail's seen rings
+        // refresh live as the open viewer marks stories viewed.
         let viewedStoryIDs = store.viewedStoryIDs
 
         GeometryReader { proxy in
@@ -317,5 +319,5 @@ struct HomeView: View {
 
 #Preview {
     HomeView()
-        .environmentObject(StoryStateStore.inMemory())
+        .environment(StoryStateStore.inMemory())
 }

@@ -63,4 +63,63 @@ struct StoryStateStoreTests {
 
         #expect(store.hasUnviewedStory(for: user) == false)
     }
+
+    // MARK: Observation — what keeps the home rail live
+
+    @Test func markingViewedNotifiesRailObservers() {
+        let store = StoryStateStore.inMemory()
+        let user = Fixture.user("user-1", storyCount: 2)
+
+        // The rail reads seen state through `hasUnviewedStory(for:)`.
+        let fired = observationFires(tracking: { store.hasUnviewedStory(for: user) }) {
+            store.markViewed(user.stories[0])
+        }
+
+        #expect(fired)
+    }
+
+    @Test func remarkingASeenStoryDoesNotNotify() {
+        let store = StoryStateStore.inMemory()
+        let story = Fixture.story("story-1")
+        store.markViewed(story)
+
+        let fired = observationFires(tracking: { store.viewedStoryIDs }) {
+            store.markViewed(story)
+        }
+
+        #expect(fired == false)
+    }
+
+    @Test func likingNotifiesLikeObserversOnly() {
+        let store = StoryStateStore.inMemory()
+        let story = Fixture.story("story-1")
+
+        let likedFired = observationFires(tracking: { store.likedStoryIDs }) {
+            store.setLiked(story, liked: true)
+        }
+        let viewedFired = observationFires(tracking: { store.viewedStoryIDs }) {
+            store.setLiked(story, liked: false)
+        }
+
+        #expect(likedFired)
+        #expect(viewedFired == false)
+    }
+
+    @Test func redundantLikeWritesDoNotNotify() {
+        let store = StoryStateStore.inMemory()
+        let story = Fixture.story("story-1")
+        store.setLiked(story, liked: true)
+
+        let relikeFired = observationFires(tracking: { store.likedStoryIDs }) {
+            store.setLiked(story, liked: true)
+        }
+        store.setLiked(story, liked: false)
+        let reunlikeFired = observationFires(tracking: { store.likedStoryIDs }) {
+            store.setLiked(story, liked: false)
+        }
+
+        #expect(relikeFired == false)
+        #expect(reunlikeFired == false)
+        #expect(store.likedStoryIDs.isEmpty)
+    }
 }

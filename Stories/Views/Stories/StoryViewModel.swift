@@ -1,9 +1,10 @@
-import Combine
 import Foundation
+import Observation
 import SwiftUI
 
 @MainActor
-final class StoryViewModel: ObservableObject {
+@Observable
+final class StoryViewModel {
 
     let users: [User]
     let storyDuration = 5.0
@@ -11,34 +12,35 @@ final class StoryViewModel: ObservableObject {
     /// Animation used whenever the active user changes, driving the 3D cube transition.
     static let cubeTransition: Animation = .easeInOut(duration: 0.4)
 
-    @Published var message = ""
-    @Published private(set) var currentUserIndex: Int
-    @Published private(set) var currentStoryIndex: Int
-    @Published private(set) var progress = 0.0
-    @Published private(set) var viewedStoryIDs: Set<String>
-    @Published private(set) var likedStoryIDs: Set<String>
-    private let store: StoryStateStore
+    var message = ""
+    private(set) var currentUserIndex: Int
+    private(set) var currentStoryIndex: Int
+    private(set) var progress = 0.0
+    private(set) var viewedStoryIDs: Set<String>
+    private(set) var likedStoryIDs: Set<String>
+    @ObservationIgnored private let store: StoryStateStore
 
     /// Stories whose image has loaded this session (from cache or network); together with
     /// `failedStoryIDs` this gates the progress timer so a story can't tick by while still loading.
-    private var loadedStoryIDs: Set<String> = []
+    /// Only the timer reads it, so it stays out of observation and never re-renders the viewer.
+    @ObservationIgnored private var loadedStoryIDs: Set<String> = []
 
     /// Stories whose image failed to load; releases the progress-timer gate so the viewer isn't
     /// stuck on an image that will never arrive.
-    private var failedStoryIDs: Set<String> = []
+    @ObservationIgnored private var failedStoryIDs: Set<String> = []
 
     /// Fractional page position the pager renders from. Equals `currentUserIndex` at rest and
     /// interpolates between users during a swipe or programmatic cube transition.
-    @Published private(set) var position: CGFloat
+    private(set) var position: CGFloat
 
     /// A programmatic fold is in flight; pauses the progress timer so it cannot re-trigger.
-    @Published private(set) var isTransitioning = false
+    private(set) var isTransitioning = false
 
     /// The user is dragging the pager; pauses the progress timer until the gesture ends.
-    @Published private(set) var isDragging = false
+    private(set) var isDragging = false
 
     /// The user is holding the story; pauses the progress timer until touch release.
-    @Published private(set) var isPaused = false
+    private(set) var isPaused = false
 
     init(
         users: [User],
@@ -52,7 +54,8 @@ final class StoryViewModel: ObservableObject {
         self.users = users
         self.store = store
         // Snapshot the persisted state once: the viewer keeps stable seen/liked sets for its
-        // session and writes changes through to the store.
+        // session and writes changes through to the store. These are copies, so the viewer does
+        // not observe the store — later store changes never reshuffle an open viewer.
         self.viewedStoryIDs = store.viewedStoryIDs
         self.likedStoryIDs = store.likedStoryIDs
 

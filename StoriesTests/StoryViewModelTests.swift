@@ -1,3 +1,4 @@
+import Observation
 import Testing
 @testable import Stories
 
@@ -179,5 +180,75 @@ struct StoryViewModelTests {
 
         #expect(vm.viewedStoryIDs.contains("user-1-story-1"))
         #expect(store.viewedStoryIDs.contains("user-1-story-1"))
+    }
+
+    // MARK: Snapshot on open
+
+    /// The viewer copies seen/liked state when it opens, so writes that reach the store from
+    /// elsewhere afterwards neither change its sets nor re-render it.
+    @Test func viewerKeepsItsSnapshotWhenTheStoreChanges() {
+        let store = StoryStateStore.inMemory()
+        let vm = StoryViewModel(users: Fixture.users(2, storiesEach: 2), initialUserIndex: 0, store: store)
+
+        let fired = observationFires(tracking: { (vm.viewedStoryIDs, vm.likedStoryIDs) }) {
+            store.markViewed(Fixture.story("user-2-story-1"))
+            store.setLiked(Fixture.story("user-1-story-1"), liked: true)
+        }
+
+        #expect(fired == false)
+        #expect(vm.viewedStoryIDs.isEmpty)
+        #expect(vm.isCurrentStoryLiked == false)
+        #expect(vm.displayStoryIndex(forUserAt: 1) == 0) // neighbour face still uses the snapshot
+    }
+
+    @Test func viewerWritesStillReachTheStoreAndItsObservers() {
+        let store = StoryStateStore.inMemory()
+        let user = Fixture.user("user-1", storyCount: 1)
+        let vm = StoryViewModel(users: [user], initialUserIndex: 0, store: store)
+
+        let railFired = observationFires(tracking: { store.hasUnviewedStory(for: user) }) {
+            vm.markCurrentStoryViewed()
+        }
+
+        #expect(railFired)
+        #expect(store.hasUnviewedStory(for: user) == false)
+    }
+
+    // MARK: Observation
+
+    @Test func progressTickNotifiesObservers() {
+        let vm = StoryViewModel(users: Fixture.users(1), initialUserIndex: 0)
+        vm.markStoryImageLoaded(vm.currentStory.id)
+
+        let fired = observationFires(tracking: { vm.progress }) {
+            _ = vm.advanceProgress()
+        }
+
+        #expect(fired)
+    }
+
+    @Test func imageLoadGateDoesNotReRenderTheViewer() {
+        let vm = StoryViewModel(users: Fixture.users(1, storiesEach: 2), initialUserIndex: 0)
+
+        // Warming a story that isn't on screen only touches the ignored load-gate sets.
+        let fired = observationFires(tracking: {
+            (vm.progress, vm.currentStoryIndex, vm.viewedStoryIDs, vm.isPaused)
+        }) {
+            vm.markStoryImageLoaded("user-1-story-2")
+            vm.markStoryImageFailed("user-1-story-2")
+        }
+
+        #expect(fired == false)
+    }
+
+    @Test func messageIsObservableAndWritable() {
+        let vm = StoryViewModel(users: Fixture.users(1), initialUserIndex: 0)
+
+        let fired = observationFires(tracking: { vm.message }) {
+            vm.message = "hi"
+        }
+
+        #expect(fired)
+        #expect(vm.message == "hi")
     }
 }
