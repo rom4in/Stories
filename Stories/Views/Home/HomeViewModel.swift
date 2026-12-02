@@ -4,30 +4,67 @@ import Observation
 @MainActor
 @Observable
 final class HomeViewModel {
+    /// Where loading the stories stands. The view shows the placeholder rail while `idle` or
+    /// `loading`, the stories once `loaded`, and an error message when `failed`.
+    enum LoadState: Equatable {
+        case idle
+        case loading
+        case loaded
+        case failed(StoryLoadError)
+    }
+
+    private(set) var loadState: LoadState = .idle
     private(set) var users: [User] = []
     private(set) var items: [InfiniteStoryItem] = []
     private(set) var isLoadingPage = false
-    private(set) var loadingError: String?
     var selectedStoryItem: InfiniteStoryItem?
     var heroContent: StoryHeroContent?
 
     @ObservationIgnored private let loadStories: LoadStoriesUseCase
+    @ObservationIgnored private let connectivity: any ConnectivityMonitor
     @ObservationIgnored private let initialPageCount = 3
 
-    init(loadStories: LoadStoriesUseCase = .live) {
+    init(
+        loadStories: LoadStoriesUseCase = .live,
+        connectivity: any ConnectivityMonitor = .live
+    ) {
         self.loadStories = loadStories
+        self.connectivity = connectivity
     }
 
+    /// Loads the stories the first time it's called. Does nothing once they're loaded, while
+    /// a load is running, or after a failure (use `retry()` for that).
     func loadUsers() async {
-        guard users.isEmpty else { return }
+        guard loadState == .idle else { return }
+        await load()
+    }
+
+    /// Loads again after a failure. Does nothing while a load is running or once loaded.
+    func retry() async {
+        guard case .failed = loadState else { return }
+        await load()
+    }
+
+    /// Checks connectivity first so being offline fails at once instead of waiting for the
+    /// request to time out. A cancelled load (the view went away) goes back to `idle` rather
+    /// than showing an error, so the next `loadUsers()` starts over.
+    private func load() async {
+        loadState = .loading
+
+        guard await connectivity.isConnected() else {
+            loadState = .failed(.offline)
+            return
+        }
 
         do {
             let loadedUsers = try await loadStories.execute()
             users = loadedUsers
             seedInitialItems(from: loadedUsers)
-            loadingError = nil
+            loadState = .loaded
+        } catch is CancellationError {
+            loadState = .idle
         } catch {
-            loadingError = error.localizedDescription
+            loadState = .failed(StoryLoadError(error))
         }
     }
 

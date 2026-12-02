@@ -16,7 +16,7 @@ The code is organised into layers so the logic is testable in isolation:
 - **Domain** (`Domain/`) — `StoryRepository` and `LoadStoriesUseCase` form the loading seam; `LoadStoriesUseCase` is a small struct of closures for lightweight dependency injection. `StoryLoadError` and the `ConnectivityMonitor` protocol describe failures and network availability.
 - **Data** (`Data/`) — `NetworkConnectivityMonitor` answers connectivity checks with `NWPathMonitor`. `URLSessionHTTPClient` (behind the `HTTPClient` protocol) sends requests through an ephemeral, no-cache `URLSession` and leaves status-code checks to its caller. `RemoteStoryRepository` fetches `StoryEndpoint.live` through it, decodes the JSON off the main actor, treats any non-2xx status as a server error and throws every failure as a `StoryLoadError`. `LoadStoriesUseCase.live` loads through it. `InfiniteStoryItems` builds the repeating rail, preserving stable row identities so seen/liked state stays consistent as the data repeats.
 - **State & persistence** — `StoryStateStore` is the single `@MainActor` `ObservableObject` source of truth for seen/liked state. It loads the persisted IDs into in-memory sets at launch, serves reads from them, and writes through to the SwiftData `@Model` records (`ViewedStoryRecord` / `LikedStoryRecord`). SwiftData is confined entirely to this type, so no view touches `@Query` or the records.
-- **Presentation** (`Views/`) — MVVM. `HomeViewModel` owns loading and pagination; `StoryViewModel` owns the viewer's state machine (progress timer, navigation, like/seen). The home rail observes `StoryStateStore` for live seen-state updates; the viewer snapshots its state on open and writes changes back through the store.
+- **Presentation** (`Views/`) — MVVM. `HomeViewModel` owns the load state (connectivity check, errors, retry) and pagination; `StoryViewModel` owns the viewer's state machine (progress timer, navigation, like/seen). The home rail observes `StoryStateStore` for live seen-state updates; the viewer snapshots its state on open and writes changes back through the store.
 
 ## Image loading
 
@@ -35,7 +35,7 @@ A `StoriesTests` target (Swift Testing) covers the logic with no network — Swi
 - `InfiniteStoryItemsTests` — pagination and wrap-around math.
 - `StoryViewModelTests` — initial position, progress-timer gating (image-ready / failed / paused), navigation, and like/seen state written through to the store.
 - `StoryStateStoreTests` — real SwiftData round-trips against an in-memory container (state survives a reload, idempotent writes, ring logic).
-- `HomeViewModelTests` — loading (success / error / idempotency), pagination thresholds, and rail↔viewer alignment.
+- `HomeViewModelTests` — the load state (success, errors mapped to `StoryLoadError`, offline without a request, retry, overlapping and cancelled loads), pagination thresholds, and rail↔viewer alignment.
 - `ConnectivityMonitorTests` — which network path states count as connected, and that the live monitor answers without hanging.
 - `HTTPClientTests` — responses, error statuses and transport failures through a stub `URLProtocol` (`StubURLProtocol`), plus checks that nothing is cached between requests.
 - `LoadStoriesUseCaseTests` — the use case passes a repository's users and errors through, the preview data is usable, and the app bundle ships no `stories.json`.
