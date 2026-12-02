@@ -4,7 +4,7 @@ import Kingfisher
 struct HomeView: View {
 
     @Environment(StoryStateStore.self) private var store
-    @State private var viewModel = HomeViewModel()
+    @State private var viewModel: HomeViewModel
 
     // Hero transition state.
     @State private var avatarFrames: [Int: CGRect] = [:]
@@ -14,6 +14,10 @@ struct HomeView: View {
     @State private var dismissDrag: CGFloat = 0       // live downward dismiss-drag (points)
     @State private var isFullyOpen = false            // open animation finished, StoryView interactive
     @State private var isDismissing = false           // a dismiss drag / close is in flight
+
+    init(loadStories: LoadStoriesUseCase = .live) {
+        _viewModel = State(initialValue: HomeViewModel(loadStories: loadStories))
+    }
 
     var body: some View {
         // Reading the set here registers the body with Observation, so the rail's seen rings
@@ -318,6 +322,6 @@ struct HomeView: View {
 }
 
 #Preview {
-    HomeView()
+    HomeView(loadStories: .preview)
         .environment(StoryStateStore.inMemory())
 }

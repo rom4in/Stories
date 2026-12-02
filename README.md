@@ -14,7 +14,7 @@ An Instagram-style Stories feature built with SwiftUI.
 The code is organised into layers so the logic is testable in isolation:
 
 - **Domain** (`Domain/`) — `StoryRepository` and `LoadStoriesUseCase` form the loading seam; `LoadStoriesUseCase` is a small struct of closures for lightweight dependency injection. `StoryLoadError` and the `ConnectivityMonitor` protocol describe failures and network availability.
-- **Data** (`Data/`) — `StoryDataSource` loads and decodes the bundled `stories.json` off the main actor; `BundleStoryRepository` adapts it to the domain. `NetworkConnectivityMonitor` answers connectivity checks with `NWPathMonitor`. `URLSessionHTTPClient` (behind the `HTTPClient` protocol) sends requests through an ephemeral, no-cache `URLSession` and leaves status-code checks to its caller. `RemoteStoryRepository` fetches `StoryEndpoint.live` through it, treats any non-2xx status as a server error and throws every failure as a `StoryLoadError` (the app doesn't use it yet). `InfiniteStoryItems` builds the repeating rail, preserving stable row identities so seen/liked state stays consistent as the data repeats.
+- **Data** (`Data/`) — `NetworkConnectivityMonitor` answers connectivity checks with `NWPathMonitor`. `URLSessionHTTPClient` (behind the `HTTPClient` protocol) sends requests through an ephemeral, no-cache `URLSession` and leaves status-code checks to its caller. `RemoteStoryRepository` fetches `StoryEndpoint.live` through it, decodes the JSON off the main actor, treats any non-2xx status as a server error and throws every failure as a `StoryLoadError`. `LoadStoriesUseCase.live` loads through it. `InfiniteStoryItems` builds the repeating rail, preserving stable row identities so seen/liked state stays consistent as the data repeats.
 - **State & persistence** — `StoryStateStore` is the single `@MainActor` `ObservableObject` source of truth for seen/liked state. It loads the persisted IDs into in-memory sets at launch, serves reads from them, and writes through to the SwiftData `@Model` records (`ViewedStoryRecord` / `LikedStoryRecord`). SwiftData is confined entirely to this type, so no view touches `@Query` or the records.
 - **Presentation** (`Views/`) — MVVM. `HomeViewModel` owns loading and pagination; `StoryViewModel` owns the viewer's state machine (progress timer, navigation, like/seen). The home rail observes `StoryStateStore` for live seen-state updates; the viewer snapshots its state on open and writes changes back through the store.
 
@@ -24,7 +24,9 @@ Kingfisher handles remote image loading, caching, and prefetching of upcoming st
 
 ## Data
 
-`stories.json` (bundled, decoded at runtime) seeds 30 users with stable IDs. Per the brief, image URLs are remote rather than bundled assets, and "pagination" is simulated by repeating this dataset infinitely.
+The app fetches `v1/stories.json` from the public [`rom4in/stories-api`](https://github.com/rom4in/stories-api) repo (served by raw.githubusercontent.com) at launch. It seeds 30 users with stable IDs. Nothing is bundled or cached, so a failed load surfaces as an error; GitHub's CDN caches the file for about 5 minutes, so an edit there can take that long to appear. Per the brief, image URLs are remote rather than bundled assets, and "pagination" is simulated by repeating this dataset infinitely.
+
+`#Preview`s don't touch the network: they use the in-code users in `User.previews` (and `LoadStoriesUseCase.preview` for `HomeView`).
 
 ## Testing
 
@@ -36,6 +38,7 @@ A `StoriesTests` target (Swift Testing) covers the logic with no network — Swi
 - `HomeViewModelTests` — loading (success / error / idempotency), pagination thresholds, and rail↔viewer alignment.
 - `ConnectivityMonitorTests` — which network path states count as connected, and that the live monitor answers without hanging.
 - `HTTPClientTests` — responses, error statuses and transport failures through a stub `URLProtocol` (`StubURLProtocol`), plus checks that nothing is cached between requests.
+- `LoadStoriesUseCaseTests` — the use case passes a repository's users and errors through, the preview data is usable, and the app bundle ships no `stories.json`.
 - `RemoteStoryRepositoryTests` — 2xx success, non-2xx, unreadable bodies, transport failures and cancellation through a stub `HTTPClient`, plus end-to-end checks through the real client; `StoryEndpointTests` covers the endpoint URL.
 
 Run with **⌘U**, or:
@@ -47,7 +50,7 @@ xcodebuild -project Stories.xcodeproj -scheme Stories \
 
 ## Assumptions & trade-offs
 
-- There is no backend; the data source is local JSON repeated to provide endless pagination, as the brief allows.
+- The "backend" is a static JSON file on GitHub, repeated to provide endless pagination, as the brief allows.
 - The message field and share button in the viewer are non-functional UI placeholders.
 - `HomeView` owns the hero/zoom presentation directly; if this grew it would be worth extracting into a dedicated transition coordinator.
 

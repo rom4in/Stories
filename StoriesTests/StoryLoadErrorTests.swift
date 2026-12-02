@@ -55,14 +55,14 @@ struct StoryLoadErrorTests {
 
     @Test func decodingErrorMapsToDecoding() {
         let error = #expect(throws: DecodingError.self) {
-            try StoryDataSource.decodeUsers(from: Data("not json".utf8))
+            try RemoteStoryRepository.decodeUsers(from: Data("not json".utf8))
         }
         #expect(StoryLoadError(error!) == .decoding)
     }
 
     @Test func wrongShapeJSONMapsToDecoding() {
         let error = #expect(throws: DecodingError.self) {
-            try StoryDataSource.decodeUsers(from: Data(#"{"users": []}"#.utf8))
+            try RemoteStoryRepository.decodeUsers(from: Data(#"{"users": []}"#.utf8))
         }
         #expect(StoryLoadError(error!) == .decoding)
     }
