@@ -1,6 +1,6 @@
 # Stories
 
-An Instagram-style Stories feature built with SwiftUI, for a time-boxed iOS engineering test.
+An Instagram-style Stories feature built with SwiftUI.
 
 ## Features
 
