@@ -43,6 +43,17 @@ nonisolated struct StubConnectivityMonitor: ConnectivityMonitor {
     func isConnected() async -> Bool { connected }
 }
 
+/// An `HTTPClient` that answers from a closure, for testing callers without a `URLSession`.
+nonisolated struct StubHTTPClient: HTTPClient {
+    typealias Respond = @Sendable (URLRequest) async throws -> (Data, HTTPURLResponse)
+
+    var respond: Respond
+
+    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        try await respond(request)
+    }
+}
+
 /// Set from `withObservationTracking`'s `@Sendable` `onChange`, which runs synchronously on the
 /// mutating thread (the main actor in these tests), so the unchecked conformance is safe here.
 nonisolated final class ObservationFlag: @unchecked Sendable {

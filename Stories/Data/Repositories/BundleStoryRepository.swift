@@ -1,6 +1,6 @@
 import Foundation
 
-struct BundleStoryRepository: StoryRepository {
+nonisolated struct BundleStoryRepository: StoryRepository {
     func loadUsers() async throws -> [User] {
         try await StoryDataSource.loadUsers()
     }
