@@ -92,11 +92,9 @@ struct HomeView: View {
         case .loaded:
             storiesView(viewedStoryIDs: viewedStoryIDs)
         case .failed(let error):
-            Text(error.message)
-                .font(.footnote)
-                .foregroundStyle(.textSecondary)
-                .frame(maxWidth: .infinity, minHeight: 120)
-                .padding(.horizontal, .lg)
+            StoriesListErrorView(error: error) {
+                Task { await viewModel.retry() }
+            }
         }
     }
 
@@ -328,7 +326,25 @@ struct HomeView: View {
     }
 }
 
-#Preview {
+#Preview("Loaded") {
     HomeView(loadStories: .preview)
+        .environment(StoryStateStore.inMemory())
+}
+
+#Preview("Loading") {
+    HomeView(loadStories: LoadStoriesUseCase {
+        try await Task.sleep(for: .seconds(3600))
+        return []
+    })
+    .environment(StoryStateStore.inMemory())
+}
+
+#Preview("Offline") {
+    HomeView(loadStories: LoadStoriesUseCase { throw StoryLoadError.offline })
+        .environment(StoryStateStore.inMemory())
+}
+
+#Preview("Server error") {
+    HomeView(loadStories: LoadStoriesUseCase { throw StoryLoadError.server(statusCode: 500) })
         .environment(StoryStateStore.inMemory())
 }
