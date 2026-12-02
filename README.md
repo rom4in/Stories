@@ -57,6 +57,10 @@ Any iPhone simulator works: if you don't have an iPhone 17, swap in a name from 
 
 GitHub Actions runs the same suite on every pull request and push to `main` (`.github/workflows/tests.yml`), on an iPhone simulator from the newest iOS runtime installed on the runner.
 
+## AI usage
+
+I used Claude Code as a pair programmer for the networking layer and the final polish. [`AI_USAGE.md`](AI_USAGE.md) explains where and how, with a few of the prompts I used.
+
 ## Assumptions & trade-offs
 
 - The "backend" is a static JSON file on GitHub, repeated to provide endless pagination.
