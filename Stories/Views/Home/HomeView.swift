@@ -15,8 +15,14 @@ struct HomeView: View {
     @State private var isFullyOpen = false            // open animation finished, StoryView interactive
     @State private var isDismissing = false           // a dismiss drag / close is in flight
 
-    init(loadStories: LoadStoriesUseCase = .live) {
-        _viewModel = State(initialValue: HomeViewModel(loadStories: loadStories))
+    init(
+        loadStories: LoadStoriesUseCase = .live,
+        connectivity: any ConnectivityMonitor = .live
+    ) {
+        _viewModel = State(initialValue: HomeViewModel(
+            loadStories: loadStories,
+            connectivity: connectivity
+        ))
     }
 
     var body: some View {
@@ -80,16 +86,17 @@ struct HomeView: View {
 
     @ViewBuilder
     private func storyListContent(viewedStoryIDs: Set<String>) -> some View {
-        if let loadingError = viewModel.loadingError {
-            Text(loadingError)
+        switch viewModel.loadState {
+        case .idle, .loading:
+            StoriesListPlaceHolder()
+        case .loaded:
+            storiesView(viewedStoryIDs: viewedStoryIDs)
+        case .failed(let error):
+            Text(error.message)
                 .font(.footnote)
                 .foregroundStyle(.textSecondary)
                 .frame(maxWidth: .infinity, minHeight: 120)
                 .padding(.horizontal, .lg)
-        } else if viewModel.users.isEmpty {
-            StoriesListPlaceHolder()
-        } else {
-            storiesView(viewedStoryIDs: viewedStoryIDs)
         }
     }
 
