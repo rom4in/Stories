@@ -343,7 +343,7 @@ struct StoryView: View {
             .accessibilityAddTraits(viewModel.isCurrentStoryLiked ? .isSelected : [])
 
             Button {
-                // Sharing is a visual placeholder for the assignment UI.
+                // Sharing is a non-functional placeholder (see the README's trade-offs).
             } label: {
                 Image(systemName: "paperplane")
             }

@@ -28,7 +28,7 @@ Kingfisher handles remote image loading, caching, and prefetching of upcoming st
 
 ## Data
 
-The app fetches `v1/stories.json` from the public [`rom4in/stories-api`](https://github.com/rom4in/stories-api) repo (served by raw.githubusercontent.com) at launch. It seeds 30 users with stable IDs. Nothing is bundled or cached, so a failed load surfaces as an error; GitHub's CDN caches the file for about 5 minutes, so an edit there can take that long to appear. Per the brief, image URLs are remote rather than bundled assets, and "pagination" is simulated by repeating this dataset infinitely.
+The app fetches `v1/stories.json` from the public [`rom4in/stories-api`](https://github.com/rom4in/stories-api) repo (served by raw.githubusercontent.com) at launch. It seeds 30 users with stable IDs. Nothing is bundled or cached, so a failed load surfaces as an error; GitHub's CDN caches the file for about 5 minutes, so an edit there can take that long to appear. Image URLs are remote rather than bundled assets, and "pagination" is simulated by repeating this dataset infinitely.
 
 `#Preview`s don't touch the network: they use the in-code users in `User.previews` (and `LoadStoriesUseCase.preview` for `HomeView`). `HomeView` also has loading, offline and server-error previews, and `StoriesListErrorView` has one per error case.
 
@@ -57,9 +57,13 @@ Any iPhone simulator works: if you don't have an iPhone 17, swap in a name from 
 
 GitHub Actions runs the same suite on every pull request and push to `main` (`.github/workflows/tests.yml`), on an iPhone simulator from the newest iOS runtime installed on the runner.
 
+## AI usage
+
+I used Claude Code as a pair programmer for the networking layer and the final polish. [`AI_USAGE.md`](AI_USAGE.md) explains where and how, with a few of the prompts I used.
+
 ## Assumptions & trade-offs
 
-- The "backend" is a static JSON file on GitHub, repeated to provide endless pagination, as the brief allows.
+- The "backend" is a static JSON file on GitHub, repeated to provide endless pagination.
 - The message field and share button in the viewer are non-functional UI placeholders.
 - `HomeView` owns the hero/zoom presentation directly; if this grew it would be worth extracting into a dedicated transition coordinator.
 
