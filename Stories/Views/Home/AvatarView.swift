@@ -80,13 +80,7 @@ struct AvatarView: View {
 
 #Preview {
     AvatarView(
-        user: User(
-            id: "preview-user",
-            username: "username",
-            displayName: "Username",
-            avatarImageURL: URL(string: "https://picsum.photos/id/64/200/200")!,
-            stories: []
-        ),
+        user: User.preview,
         isUnseen: true
     )
 }

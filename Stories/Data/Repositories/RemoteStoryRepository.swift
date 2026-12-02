@@ -3,7 +3,7 @@ import Foundation
 /// Loads users and their stories from the server.
 ///
 /// Fetches `endpoint` through `client`, treats any non-2xx status as a server error, and
-/// decodes the body with the same decoder the bundled file uses. Every failure is thrown as a
+/// decodes the body as a JSON array of users. Every failure is thrown as a
 /// `StoryLoadError`, so callers never see `URLError` or `DecodingError`. The one exception is
 /// cancellation, which is rethrown as `CancellationError` so callers can ignore it instead of
 /// showing an error for a load nobody is waiting on.
@@ -35,6 +35,13 @@ nonisolated struct RemoteStoryRepository: StoryRepository {
     /// Decodes on the global executor so a large payload never blocks the main actor.
     @concurrent
     private static func decode(_ data: Data) async throws -> [User] {
-        try StoryDataSource.decodeUsers(from: data)
+        try decodeUsers(from: data)
+    }
+
+    /// Decodes the stories JSON: an array of users with ISO 8601 dates.
+    static func decodeUsers(from data: Data) throws -> [User] {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode([User].self, from: data)
     }
 }

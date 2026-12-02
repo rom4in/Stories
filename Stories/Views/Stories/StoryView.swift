@@ -360,26 +360,7 @@ struct StoryView: View {
 
 #Preview {
     StoryView(
-        users: [
-            User(
-                id: "preview-user",
-                username: "username",
-                displayName: "Username",
-                avatarImageURL: URL(string: "https://picsum.photos/id/64/200/200")!,
-                stories: [
-                    Story(
-                        id: "preview-story-1",
-                        imageURL: URL(string: "https://picsum.photos/id/102/1080/1920")!,
-                        createdAt: .now.addingTimeInterval(-3600)
-                    ),
-                    Story(
-                        id: "preview-story-2",
-                        imageURL: URL(string: "https://picsum.photos/id/103/1080/1920")!,
-                        createdAt: .now.addingTimeInterval(-1800)
-                    )
-                ]
-            )
-        ],
+        users: User.previews,
         initialUserIndex: 0,
         store: .inMemory()
     )

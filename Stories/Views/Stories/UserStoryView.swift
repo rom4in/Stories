@@ -155,24 +155,7 @@ struct UserStoryView: View {
 
 #Preview {
     UserStoryView(
-        user: User(
-            id: "preview-user",
-            username: "username",
-            displayName: "Username",
-            avatarImageURL: URL(string: "https://picsum.photos/id/64/200/200")!,
-            stories: [
-                Story(
-                    id: "preview-story-1",
-                    imageURL: URL(string: "https://picsum.photos/id/102/1080/1920")!,
-                    createdAt: .now.addingTimeInterval(-3600)
-                ),
-                Story(
-                    id: "preview-story-2",
-                    imageURL: URL(string: "https://picsum.photos/id/103/1080/1920")!,
-                    createdAt: .now.addingTimeInterval(-1800)
-                )
-            ]
-        ),
+        user: User.preview,
         storyIndex: 0,
         progress: 0.4,
         chromeOpacity: 1,
