@@ -36,6 +36,13 @@ nonisolated final class LoadCounter {
 
 enum TestError: Error { case load }
 
+/// A `ConnectivityMonitor` with a fixed answer, so tests can simulate being offline
+/// without touching the real network state.
+nonisolated struct StubConnectivityMonitor: ConnectivityMonitor {
+    var connected: Bool
+    func isConnected() async -> Bool { connected }
+}
+
 /// Set from `withObservationTracking`'s `@Sendable` `onChange`, which runs synchronously on the
 /// mutating thread (the main actor in these tests), so the unchecked conformance is safe here.
 nonisolated final class ObservationFlag: @unchecked Sendable {

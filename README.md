@@ -13,8 +13,8 @@ An Instagram-style Stories feature built with SwiftUI.
 
 The code is organised into layers so the logic is testable in isolation:
 
-- **Domain** (`Domain/`) — `StoryRepository` and `LoadStoriesUseCase` form the loading seam; `LoadStoriesUseCase` is a small struct of closures for lightweight dependency injection.
-- **Data** (`Data/`) — `StoryDataSource` loads and decodes the bundled `stories.json` off the main actor; `BundleStoryRepository` adapts it to the domain. `InfiniteStoryItems` builds the repeating rail, preserving stable row identities so seen/liked state stays consistent as the data repeats.
+- **Domain** (`Domain/`) — `StoryRepository` and `LoadStoriesUseCase` form the loading seam; `LoadStoriesUseCase` is a small struct of closures for lightweight dependency injection. `StoryLoadError` and the `ConnectivityMonitor` protocol describe failures and network availability.
+- **Data** (`Data/`) — `StoryDataSource` loads and decodes the bundled `stories.json` off the main actor; `BundleStoryRepository` adapts it to the domain. `NetworkConnectivityMonitor` answers connectivity checks with `NWPathMonitor`. `InfiniteStoryItems` builds the repeating rail, preserving stable row identities so seen/liked state stays consistent as the data repeats.
 - **State & persistence** — `StoryStateStore` is the single `@MainActor` `ObservableObject` source of truth for seen/liked state. It loads the persisted IDs into in-memory sets at launch, serves reads from them, and writes through to the SwiftData `@Model` records (`ViewedStoryRecord` / `LikedStoryRecord`). SwiftData is confined entirely to this type, so no view touches `@Query` or the records.
 - **Presentation** (`Views/`) — MVVM. `HomeViewModel` owns loading and pagination; `StoryViewModel` owns the viewer's state machine (progress timer, navigation, like/seen). The home rail observes `StoryStateStore` for live seen-state updates; the viewer snapshots its state on open and writes changes back through the store.
 
@@ -34,6 +34,7 @@ A `StoriesTests` target (Swift Testing) covers the logic with no network — Swi
 - `StoryViewModelTests` — initial position, progress-timer gating (image-ready / failed / paused), navigation, and like/seen state written through to the store.
 - `StoryStateStoreTests` — real SwiftData round-trips against an in-memory container (state survives a reload, idempotent writes, ring logic).
 - `HomeViewModelTests` — loading (success / error / idempotency), pagination thresholds, and rail↔viewer alignment.
+- `ConnectivityMonitorTests` — which network path states count as connected, and that the live monitor answers without hanging.
 
 Run with **⌘U**, or:
 
@@ -47,3 +48,11 @@ xcodebuild -project Stories.xcodeproj -scheme Stories \
 - There is no backend; the data source is local JSON repeated to provide endless pagination, as the brief allows.
 - The message field and share button in the viewer are non-functional UI placeholders.
 - `HomeView` owns the hero/zoom presentation directly; if this grew it would be worth extracting into a dedicated transition coordinator.
+
+## Possible upgrades
+
+**Losing connection mid-session.** `ConnectivityMonitor` is a one-shot check: it decides whether a load is worth attempting, then stops. If the connection drops after the story list has loaded, scrolling keeps working because the rail repeats data already in memory. Images already downloaded still show from Kingfisher's cache; new ones keep their placeholder, and no offline message appears. This was a deliberate choice to keep the app simple. A production feed app would typically:
+
+- Keep an `NWPathMonitor` running (it's push-based, so the system reports changes as they happen at negligible cost, with no polling timer) and show a small "No connection" banner while offline, rather than a full-screen error over content that's already visible.
+- Reload failed images automatically once the connection returns, and offer tap-to-retry on an image that failed.
+- Show the last loaded feed instantly on launch. This app intentionally has no offline cache, so it behaves like a live server with real error states.
