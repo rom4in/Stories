@@ -8,7 +8,7 @@ An Instagram-style Stories feature built with SwiftUI.
 - **Story viewer** — full-screen viewer with per-story progress segments, opened via a hero/zoom transition from the tapped avatar and a 3D cube fold when paging between users.
 - **Gestures** — tap to advance / go back, hold to pause, double-tap to like, swipe horizontally between users, swipe down to dismiss.
 - **Like & seen state** — like/unlike a story, and a story is marked seen once its image is actually on screen. Both **persist across app sessions**.
-- **Load & error states** — the rail shimmers while stories load. If loading fails, it shows what went wrong (offline, timeout, server or unreadable data) with its own icon and a **Retry** button.
+- **Load & error states** — the rail shimmers while stories load. If loading fails, it shows what went wrong (offline, timeout, server or unreadable data) with its own icon and a **Retry** button; pulling the feed down to refresh retries too, so it recovers once the connection is back.
 
 ## Architecture
 

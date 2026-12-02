@@ -81,6 +81,11 @@ struct HomeView: View {
                 }
                 .navigationBarTitleDisplayMode(.inline)
             }
+            // Pull to refresh retries a failed load, so the feed can recover once the connection
+            // is back. Once stories are loaded `retry()` does nothing and the spinner just ends.
+            .refreshable {
+                await viewModel.retry()
+            }
         }
     }
 
