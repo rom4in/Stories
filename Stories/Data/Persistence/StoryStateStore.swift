@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 import SwiftData
 
 /// Single source of truth for seen / liked story state.
@@ -91,20 +92,44 @@ final class StoryStateStore {
 }
 
 extension StoryStateStore {
+    private static let logger = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "Stories",
+        category: "StoryStateStore"
+    )
+
     /// On-disk store for the running app.
-    static func persistent() -> StoryStateStore {
-        StoryStateStore(
-            modelContainer: try! ModelContainer(for: ViewedStoryRecord.self, LikedStoryRecord.self)
-        )
+    ///
+    /// Seen/liked state isn't worth crashing over: if the on-disk store can't be opened (a
+    /// corrupt file, a full disk, an incompatible schema), the app logs it and carries on with an
+    /// in-memory store, so state just doesn't outlive this launch. `makeContainer` is injectable
+    /// so tests can exercise that fallback.
+    static func persistent(
+        makeContainer: () throws -> ModelContainer = {
+            try ModelContainer(for: ViewedStoryRecord.self, LikedStoryRecord.self)
+        }
+    ) -> StoryStateStore {
+        do {
+            return StoryStateStore(modelContainer: try makeContainer())
+        } catch {
+            logger.error("Couldn't open the on-disk story state, using memory instead: \(String(describing: error), privacy: .public)")
+            return inMemory()
+        }
     }
 
-    /// Ephemeral store for previews and tests — same behaviour, nothing touches disk.
+    /// Ephemeral store for previews, tests and the `persistent()` fallback — same behaviour,
+    /// nothing touches disk.
     static func inMemory() -> StoryStateStore {
-        StoryStateStore(
-            modelContainer: try! ModelContainer(
-                for: ViewedStoryRecord.self, LikedStoryRecord.self,
-                configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        do {
+            return StoryStateStore(
+                modelContainer: try ModelContainer(
+                    for: ViewedStoryRecord.self, LikedStoryRecord.self,
+                    configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+                )
             )
-        )
+        } catch {
+            // With no file involved, this can only fail if the model types themselves are
+            // invalid: a programming error that should stop the app in development.
+            preconditionFailure("Couldn't create the in-memory story state store: \(error)")
+        }
     }
 }

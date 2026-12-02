@@ -15,6 +15,27 @@ struct StoryStateStoreTests {
         )
     }
 
+    @Test func persistentStoreWritesThroughToItsContainer() throws {
+        let container = try makeContainer()
+        let store = StoryStateStore.persistent { container }
+
+        store.markViewed(Fixture.story("story-1"))
+
+        #expect(StoryStateStore(modelContainer: container).viewedStoryIDs.contains("story-1"))
+    }
+
+    /// The on-disk store failing to open used to crash the app at launch (`try!`).
+    @Test func persistentStoreFallsBackToMemoryWhenTheContainerFails() {
+        let store = StoryStateStore.persistent { throw TestError.load }
+
+        #expect(store.viewedStoryIDs.isEmpty)
+        store.markViewed(Fixture.story("story-1"))
+        store.setLiked(Fixture.story("story-1"), liked: true)
+
+        #expect(store.viewedStoryIDs.contains("story-1"))
+        #expect(store.isLiked(Fixture.story("story-1")))
+    }
+
     @Test func viewedStateSurvivesReload() throws {
         let container = try makeContainer()
         let store = StoryStateStore(modelContainer: container)
