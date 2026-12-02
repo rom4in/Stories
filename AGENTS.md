@@ -34,5 +34,7 @@ Guidance for coding agents working in this repository. See `README.md` for the f
 
 ```sh
 xcodebuild -project Stories.xcodeproj -scheme Stories \
-  -destination 'platform=iOS Simulator,name=iPhone 16' test
+  -destination 'platform=iOS Simulator,name=iPhone 17' test
 ```
+
+If that simulator isn't installed, use any iPhone from `xcrun simctl list devices available`.

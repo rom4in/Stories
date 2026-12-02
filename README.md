@@ -47,8 +47,10 @@ Run with **⌘U**, or:
 
 ```sh
 xcodebuild -project Stories.xcodeproj -scheme Stories \
-  -destination 'platform=iOS Simulator,name=iPhone 16' test
+  -destination 'platform=iOS Simulator,name=iPhone 17' test
 ```
+
+Any iPhone simulator works: if you don't have an iPhone 17, swap in a name from `xcrun simctl list devices available`.
 
 ## Assumptions & trade-offs
 
