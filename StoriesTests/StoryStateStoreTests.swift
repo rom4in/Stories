@@ -3,7 +3,7 @@ import Testing
 @testable import Stories
 
 /// Exercises the real SwiftData-backed store against an in-memory container, so persistence
-/// (the thing the brief emphasises) is actually verified — a second store reading the same
+/// is actually verified — a second store reading the same
 /// container stands in for relaunching the app.
 @MainActor
 struct StoryStateStoreTests {
